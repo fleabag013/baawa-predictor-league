@@ -2,14 +2,14 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 const LIVE_FEATURES = [
-  { icon: '📅', label: 'Matches',        desc: 'View all fixtures grouped by matchday & round', route: '/matches' },
+  { icon: '⚽', label: 'Predictions',       desc: 'Predict scores · joker doubles your points',         route: '/predictions' },
+  { icon: '🎁', label: 'Bonus Picks',       desc: 'Pick World Cup winner & top scorer before June 11',  route: '/bonus' },
+  { icon: '👁', label: 'View Predictions',  desc: 'See what every player predicted',                    route: '/view-predictions' },
+  { icon: '📅', label: 'Matches',           desc: 'All fixtures grouped by matchday & round',           route: '/matches' },
 ]
 
 const COMING_SOON = [
-  { icon: '⚽', label: 'Predictions',   desc: 'Predict scores for every group stage & knockout match' },
-  { icon: '📊', label: 'Leaderboard',   desc: 'See who\'s topping the table in real time' },
-  { icon: '🏅', label: 'My Points',     desc: 'Track your prediction accuracy and points tally' },
-  { icon: '🎁', label: 'Bonus Picks',   desc: 'Pick World Cup winner & top scorer before June 11' },
+  { icon: '📊', label: 'Leaderboard', desc: 'Full standings with points breakdown — coming soon' },
 ]
 
 export default function Dashboard() {
@@ -61,10 +61,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Coming soon banner */}
+        {/* Tournament info banner */}
         <div style={{
-          background: 'rgba(255,214,0,0.07)',
-          border: '1px solid rgba(255,214,0,0.2)',
+          background: 'rgba(0,230,118,0.05)',
+          border: '1px solid rgba(0,230,118,0.15)',
           borderRadius: 12,
           padding: '14px 18px',
           marginBottom: 20,
@@ -72,11 +72,11 @@ export default function Dashboard() {
           alignItems: 'center',
           gap: 10,
         }}>
-          <span style={{ fontSize: 20 }}>⏳</span>
+          <span style={{ fontSize: 20 }}>⚽</span>
           <div>
-            <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--gold)' }}>Predictions open soon</p>
+            <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--accent)' }}>FIFA World Cup 2026</p>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-              Full features launch when the tournament begins — FIFA World Cup 2026
+              Bonus picks lock June 11 · Predictions lock 60 min before each kick-off
             </p>
           </div>
         </div>

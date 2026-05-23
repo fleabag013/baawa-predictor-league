@@ -46,7 +46,7 @@ export function getActiveMatchday(matches) {
   if (now < lastKickoff(md3)) return 'MD3'
 
   // Knockout — return first round that still has future matches
-  for (const round of ['R16', 'QF', 'SF', '3RD', 'Final']) {
+  for (const round of ['R32', 'R16', 'QF', 'SF', '3RD', 'Final']) {
     const ms = byMd(round)
     if (ms.length > 0 && now < lastKickoff(ms)) return round
   }
@@ -65,12 +65,13 @@ export function groupByMatchday(matches) {
   return groups
 }
 
-export const MATCHDAY_ORDER = ['MD1', 'MD2', 'MD3', 'R16', 'QF', 'SF', '3RD', 'Final']
+export const MATCHDAY_ORDER = ['MD1', 'MD2', 'MD3', 'R32', 'R16', 'QF', 'SF', '3RD', 'Final']
 
 export const MATCHDAY_LABELS = {
   MD1:   'Matchday 1',
   MD2:   'Matchday 2',
   MD3:   'Matchday 3',
+  R32:   'Round of 32',
   R16:   'Round of 16',
   QF:    'Quarter-Finals',
   SF:    'Semi-Finals',
@@ -135,6 +136,8 @@ function mapStage(match) {
   }
 
   const knockoutMap = {
+    ROUND_OF_32:    { matchday: 'R32',   stage: 'knockout' }, // WC 2026 — 48 teams
+    LAST_32:        { matchday: 'R32',   stage: 'knockout' }, // alternate label
     ROUND_OF_16:    { matchday: 'R16',   stage: 'knockout' },
     LAST_16:        { matchday: 'R16',   stage: 'knockout' }, // alternate label
     QUARTER_FINALS: { matchday: 'QF',    stage: 'knockout' },

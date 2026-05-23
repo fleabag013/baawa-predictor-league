@@ -13,7 +13,7 @@ import {
 } from '../services/matches'
 
 const GROUP_STAGE = ['MD1', 'MD2', 'MD3']
-const KNOCKOUT    = ['R16', 'QF', 'SF', '3RD', 'Final']
+const KNOCKOUT    = ['R32', 'R16', 'QF', 'SF', '3RD', 'Final']
 
 // ── Match card ────────────────────────────────────────────────────────────────
 

@@ -5,6 +5,7 @@ import { db } from '../../firebase'
 import { useAuth } from '../../contexts/AuthContext'
 import PinInput from '../../components/PinInput'
 import { syncFixtures, syncResults } from '../../services/matches'
+import { calculateAllScores, calculateBonusScores, countPredictions } from '../../services/predictions'
 
 export default function AdminPanel() {
   const { adminLogout } = useAuth()
@@ -33,6 +34,16 @@ export default function AdminPanel() {
   const [syncResultsMsg, setSyncResultsMsg]   = useState('')
   const [resultsCache, setResultsCache]       = useState(null)
 
+  // ── Scoring state ──
+  const [scoring,     setScoring]     = useState(false)
+  const [scoringMsg,  setScoringMsg]  = useState('')
+  const [predCount,   setPredCount]   = useState(null)
+  // Bonus scoring
+  const [bonusWinner,     setBonusWinner]     = useState('')
+  const [bonusTopScorers, setBonusTopScorers] = useState('')
+  const [bonusScoring,    setBonusScoring]    = useState(false)
+  const [bonusScoringMsg, setBonusScoringMsg] = useState('')
+
   // ── Data fetchers ──
   const fetchUsers = useCallback(async () => {
     setLoading(true)
@@ -59,6 +70,11 @@ export default function AdminPanel() {
     } catch {
       // non-critical — just won't show last-sync info
     }
+  }, [])
+
+  // Load prediction count on mount
+  useEffect(() => {
+    countPredictions().then(n => setPredCount(n)).catch(() => {})
   }, [])
 
   useEffect(() => { fetchUsers(); fetchCacheDocs() }, [fetchUsers, fetchCacheDocs])
@@ -89,6 +105,37 @@ export default function AdminPanel() {
       setSyncResultsMsg(`Error: ${err.message ?? 'Sync failed.'}`)
     } finally {
       setSyncingResults(false)
+    }
+  }
+
+  // ── Score calculation handlers ──
+  async function handleCalculateScores() {
+    setScoring(true)
+    setScoringMsg('')
+    try {
+      const { updated, skipped } = await calculateAllScores()
+      const n = await countPredictions()
+      setPredCount(n)
+      setScoringMsg(`✓ Done — ${updated} prediction${updated !== 1 ? 's' : ''} updated${skipped ? `, ${skipped} match${skipped !== 1 ? 'es' : ''} skipped (no score yet)` : ''}.`)
+    } catch (err) {
+      setScoringMsg(`Error: ${err.message ?? 'Calculation failed.'}`)
+    } finally {
+      setScoring(false)
+    }
+  }
+
+  async function handleBonusScores() {
+    if (!bonusWinner.trim()) { setBonusScoringMsg('Enter the actual World Cup winner.'); return }
+    setBonusScoring(true)
+    setBonusScoringMsg('')
+    try {
+      const topScorers = bonusTopScorers.split(',').map(s => s.trim()).filter(Boolean)
+      const { updated } = await calculateBonusScores(bonusWinner.trim(), topScorers)
+      setBonusScoringMsg(`✓ Done — ${updated} bonus prediction${updated !== 1 ? 's' : ''} updated.`)
+    } catch (err) {
+      setBonusScoringMsg(`Error: ${err.message ?? 'Calculation failed.'}`)
+    } finally {
+      setBonusScoring(false)
     }
   }
 
@@ -181,6 +228,9 @@ export default function AdminPanel() {
           </button>
           <button className={`tab${tab === 'fixtures' ? ' active' : ''}`} onClick={() => setTab('fixtures')}>
             Fixtures
+          </button>
+          <button className={`tab${tab === 'scoring'  ? ' active' : ''}`} onClick={() => setTab('scoring')}>
+            Scoring
           </button>
           <button className={`tab${tab === 'stats'    ? ' active' : ''}`} onClick={() => setTab('stats')}>
             Stats
@@ -337,6 +387,96 @@ export default function AdminPanel() {
           </div>
         )}
 
+        {/* ── Scoring tab ── */}
+        {tab === 'scoring' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+            {/* Match score calculation */}
+            <div className="card">
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 4 }}>
+                Calculate Match Scores
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 16, lineHeight: 1.6 }}>
+                Reads every finished match from Firestore, calculates points for all predictions
+                (correct outcome + exact score bonus + joker multiplier), and writes the result
+                back. Safe to run multiple times — points are always recalculated from scratch.
+              </p>
+
+              {/* Scoring rules quick-ref */}
+              <div style={{
+                background: 'var(--bg)', border: '1px solid var(--border)',
+                borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 12,
+              }}>
+                {[
+                  'MD1/2/3: 3 pts correct outcome, +2 exact score',
+                  'R32: 4 pts · R16: 5 pts · QF: 7 pts · SF/3rd: 10 pts · Final: 15 pts',
+                  'Joker: doubles total points for that match',
+                ].map((line, i) => (
+                  <p key={i} style={{
+                    color: 'var(--text-muted)', paddingLeft: 10,
+                    borderLeft: '2px solid var(--border)', marginBottom: i < 2 ? 6 : 0,
+                  }}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+
+              {predCount !== null && (
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
+                  {predCount} total prediction{predCount !== 1 ? 's' : ''} in Firestore
+                </p>
+              )}
+
+              <button className="btn btn-primary" onClick={handleCalculateScores} disabled={scoring}>
+                {scoring ? <><span className="spinner" /> Calculating…</> : '🧮 Calculate All Scores'}
+              </button>
+              <SyncResult msg={scoringMsg} />
+            </div>
+
+            {/* Bonus prediction scoring */}
+            <div className="card">
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 4 }}>
+                Award Bonus Points
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 16, lineHeight: 1.6 }}>
+                Run after the tournament ends. Enter the actual World Cup winner and top scorer(s)
+                to award 15 pts (winner) and 10 pts (top scorer) to correct bonus predictions.
+              </p>
+
+              <div className="input-group">
+                <label className="input-label">Actual World Cup Winner</label>
+                <input
+                  className="input"
+                  type="text"
+                  placeholder="e.g. Brazil"
+                  value={bonusWinner}
+                  onChange={e => setBonusWinner(e.target.value)}
+                />
+              </div>
+
+              <div className="input-group">
+                <label className="input-label">Golden Boot Winner(s) — comma-separated if tied</label>
+                <input
+                  className="input"
+                  type="text"
+                  placeholder="e.g. Erling Haaland, Kylian Mbappé"
+                  value={bonusTopScorers}
+                  onChange={e => setBonusTopScorers(e.target.value)}
+                />
+                <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  Names are matched case-insensitively. All tied top scorers earn 10 pts.
+                </p>
+              </div>
+
+              <button className="btn btn-gold" onClick={handleBonusScores} disabled={bonusScoring}>
+                {bonusScoring ? <><span className="spinner" /> Awarding…</> : '🏆 Award Bonus Points'}
+              </button>
+              <SyncResult msg={bonusScoringMsg} />
+            </div>
+
+          </div>
+        )}
+
         {/* ── Stats tab ── */}
         {tab === 'stats' && (
           <>
@@ -356,6 +496,12 @@ export default function AdminPanel() {
               <div className="stat-card">
                 <div className="stat-value" style={{ color: 'var(--gold)' }}>₹{prize.toLocaleString('en-IN')}</div>
                 <div className="stat-label">Prize Pool</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-value" style={{ color: 'var(--accent)', fontSize: 28 }}>
+                  {predCount ?? '—'}
+                </div>
+                <div className="stat-label">Predictions</div>
               </div>
             </div>
 

@@ -7,7 +7,10 @@ import Signup     from './pages/Signup'
 import Login      from './pages/Login'
 import Payment    from './pages/Payment'
 import Dashboard  from './pages/Dashboard'
-import Matches    from './pages/Matches'
+import Matches          from './pages/Matches'
+import Predictions      from './pages/Predictions'
+import BonusPredictions from './pages/BonusPredictions'
+import ViewPredictions  from './pages/ViewPredictions'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminPanel from './pages/admin/AdminPanel'
 
@@ -39,6 +42,17 @@ export default function App() {
 
           {/* Matches — public, no auth required */}
           <Route path="/matches" element={<Matches />} />
+
+          {/* Authenticated + paid — prediction features */}
+          <Route path="/predictions" element={
+            <RequireAuth><Predictions /></RequireAuth>
+          } />
+          <Route path="/bonus" element={
+            <RequireAuth><BonusPredictions /></RequireAuth>
+          } />
+          <Route path="/view-predictions" element={
+            <RequireAuth><ViewPredictions /></RequireAuth>
+          } />
 
           {/* Admin */}
           <Route path="/admin" element={<AdminLogin />} />

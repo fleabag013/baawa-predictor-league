@@ -1,0 +1,391 @@
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { collection, getDocs, query, orderBy } from 'firebase/firestore'
+import { db } from '../firebase'
+import { useAuth } from '../contexts/AuthContext'
+import {
+  MATCHDAY_LABELS,
+  MATCHDAY_ORDER,
+  isFinished,
+} from '../services/matches'
+import {
+  STAGE_POINTS,
+  BONUS_WINNER_PTS,
+  BONUS_TOP_SCORER_PTS,
+  getBonusPrediction,
+} from '../services/predictions'
+
+// ── Outcome helper ────────────────────────────────────────────────────────────
+
+function outcome(h, a) {
+  if (h > a) return 'H'
+  if (a > h) return 'A'
+  return 'D'
+}
+
+function outcomeLabel(h, a) {
+  if (h > a) return 'Home win'
+  if (a > h) return 'Away win'
+  return 'Draw'
+}
+
+// ── Row for a single match prediction ─────────────────────────────────────────
+
+function PredRow({ match, prediction, userId }) {
+  const finished = isFinished(match.status)
+  const hasPred  = prediction !== undefined && prediction !== null
+
+  const predHome = hasPred ? prediction.homeScore : null
+  const predAway = hasPred ? prediction.awayScore : null
+  const pts      = hasPred ? prediction.points    : null
+
+  const correctOutcome = finished && hasPred && predHome !== null && predAway !== null
+    && match.homeScore !== null && match.awayScore !== null
+    && outcome(predHome, predAway) === outcome(match.homeScore, match.awayScore)
+
+  const exactScore = correctOutcome
+    && predHome === match.homeScore
+    && predAway === match.awayScore
+
+  return (
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: '1fr 60px 60px 50px',
+      alignItems: 'center',
+      gap: 8,
+      padding: '10px 14px',
+      borderBottom: '1px solid rgba(26,45,74,0.6)',
+      fontSize: 13,
+    }}>
+      {/* Teams */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <img src={match.homeLogo} alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }}
+          onError={e => { e.target.style.display = 'none' }} />
+        <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>vs</span>
+        <img src={match.awayLogo} alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }}
+          onError={e => { e.target.style.display = 'none' }} />
+        <div style={{ minWidth: 0 }}>
+          <p style={{ fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {match.home}
+          </p>
+          <p style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {match.away}
+          </p>
+        </div>
+      </div>
+
+      {/* Actual result */}
+      <div style={{ textAlign: 'center' }}>
+        {finished && match.homeScore !== null ? (
+          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 16, color: 'var(--text)' }}>
+            {match.homeScore}–{match.awayScore}
+          </span>
+        ) : (
+          <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>–</span>
+        )}
+      </div>
+
+      {/* Prediction */}
+      <div style={{ textAlign: 'center' }}>
+        {hasPred && predHome !== null && predAway !== null ? (
+          <span style={{
+            fontFamily: 'var(--font-heading)', fontSize: 16,
+            color: exactScore ? 'var(--gold)' : correctOutcome ? 'var(--accent)' : finished ? 'var(--red)' : 'var(--text)',
+          }}>
+            {predHome}–{predAway}
+          </span>
+        ) : (
+          <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>–</span>
+        )}
+      </div>
+
+      {/* Points */}
+      <div style={{ textAlign: 'right' }}>
+        {pts !== null && pts !== undefined ? (
+          <span style={{
+            fontSize: 12, fontWeight: 700,
+            color: pts > 0 ? 'var(--accent)' : 'var(--text-muted)',
+          }}>
+            {pts > 0 ? `+${pts}` : '0'}
+          </span>
+        ) : hasPred && !finished ? (
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>—</span>
+        ) : (
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>—</span>
+        )}
+        {prediction?.isJoker && (
+          <span style={{ fontSize: 10, color: 'var(--gold)', display: 'block' }}>⚡</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Main page ──────────────────────────────────────────────────────────────────
+
+export default function ViewPredictions() {
+  const nav         = useNavigate()
+  const { user }    = useAuth()
+
+  const [users,       setUsers]       = useState([])
+  const [matches,     setMatches]     = useState([])
+  const [predictions, setPredictions] = useState([])
+  const [bonus,       setBonus]       = useState(null)
+  const [selectedId,  setSelectedId]  = useState('')
+  const [loadingBase, setLoadingBase] = useState(true)
+  const [loadingPreds, setLoadingPreds] = useState(false)
+
+  // ── Load all users + all matches once ─────────────────────────────────────
+  useEffect(() => {
+    async function load() {
+      const [uSnap, mSnap] = await Promise.all([
+        getDocs(query(collection(db, 'users'), orderBy('username', 'asc'))),
+        getDocs(query(collection(db, 'matches'), orderBy('kickoff', 'asc'))),
+      ])
+      setUsers(uSnap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setMatches(mSnap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setLoadingBase(false)
+    }
+    load()
+  }, [])
+
+  // Default to viewing own predictions
+  useEffect(() => {
+    if (!selectedId && user?.id) setSelectedId(user.id)
+  }, [user?.id, selectedId])
+
+  // ── Load predictions when selected user changes ────────────────────────────
+  useEffect(() => {
+    if (!selectedId) return
+    setLoadingPreds(true)
+    Promise.all([
+      getDocs(query(collection(db, 'predictions'),
+        ...[/* where('userId','==',selectedId) — we fetch all then filter for speed */]
+      )),
+      getBonusPrediction(selectedId),
+    ]).then(async ([predSnap, bonusPred]) => {
+      const preds = predSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(p => p.userId === selectedId)
+      setPredictions(preds)
+      setBonus(bonusPred)
+    }).finally(() => setLoadingPreds(false))
+  }, [selectedId])
+
+  // ── Derived: group matches by matchday, join predictions ──────────────────
+  const predByMatch = {}
+  for (const p of predictions) predByMatch[p.matchId] = p
+
+  // Build rounds in MATCHDAY_ORDER
+  const roundsWithData = MATCHDAY_ORDER
+    .map(md => ({
+      md,
+      matches: matches.filter(m => m.matchday === md),
+    }))
+    .filter(r => r.matches.length > 0)
+
+  // Total points
+  const totalMatchPts = predictions.reduce((sum, p) => sum + (p.points ?? 0), 0)
+  const bonusPts = (bonus?.winnerPoints ?? 0) + (bonus?.topScorerPoints ?? 0)
+  const totalPts = totalMatchPts + bonusPts
+
+  const selectedUser = users.find(u => u.id === selectedId)
+
+  return (
+    <div className="page fade-in" style={{ justifyContent: 'flex-start', paddingTop: 32, paddingBottom: 48, alignItems: 'stretch' }}>
+      <div style={{ width: '100%', maxWidth: 620, margin: '0 auto' }}>
+
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+          <div>
+            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 2 }}>
+              WCPL 2026
+            </p>
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--text)' }}>
+              View Predictions
+            </h1>
+          </div>
+          <button className="btn btn-ghost" style={{ width: 'auto', padding: '8px 14px' }}
+            onClick={() => nav('/dashboard')}>
+            ← Dashboard
+          </button>
+        </div>
+
+        {/* Player selector */}
+        {loadingBase ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24 }}>
+            <span className="spinner" style={{ width: 18, height: 18 }} />
+            <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading players…</span>
+          </div>
+        ) : (
+          <div className="input-group" style={{ marginBottom: 24 }}>
+            <label className="input-label">View player</label>
+            <select
+              className="input"
+              value={selectedId}
+              onChange={e => setSelectedId(e.target.value)}
+              style={{ cursor: 'pointer' }}
+            >
+              <option value="">Select a player…</option>
+              {users.map(u => (
+                <option key={u.id} value={u.id}>
+                  {u.username}{u.id === user?.id ? ' (you)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {!selectedId && !loadingBase && (
+          <div style={{
+            textAlign: 'center', padding: '48px 24px',
+            background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)',
+          }}>
+            <p style={{ fontSize: 32, marginBottom: 12 }}>👤</p>
+            <p style={{ fontWeight: 600 }}>Select a player above to view their predictions</p>
+          </div>
+        )}
+
+        {selectedId && loadingPreds && (
+          <div style={{ textAlign: 'center', padding: 40 }}>
+            <span className="spinner" />
+          </div>
+        )}
+
+        {selectedId && !loadingPreds && (
+          <>
+            {/* Summary bar */}
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              background: 'var(--card)', border: '1px solid var(--border)',
+              borderRadius: 12, padding: '14px 18px', marginBottom: 20,
+            }}>
+              <div>
+                <p style={{ fontFamily: 'var(--font-heading)', fontSize: 22, color: 'var(--accent)' }}>
+                  {selectedUser?.username ?? '…'}
+                </p>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                  {predictions.length} predictions submitted
+                </p>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <p style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--gold)', lineHeight: 1 }}>
+                  {totalPts}
+                </p>
+                <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>total pts</p>
+              </div>
+            </div>
+
+            {/* Rounds */}
+            {roundsWithData.map(({ md, matches: roundMatches }) => {
+              const label   = MATCHDAY_LABELS[md] ?? md
+              const roundPts = roundMatches.reduce((s, m) => s + (predByMatch[m.id]?.points ?? 0), 0)
+
+              return (
+                <div key={md} style={{ marginBottom: 24 }}>
+                  {/* Round header */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 18, color: 'var(--text)' }}>
+                      {label}
+                    </h3>
+                    {roundPts > 0 && (
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+                        +{roundPts} pts
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Column headers */}
+                  <div style={{
+                    display: 'grid', gridTemplateColumns: '1fr 60px 60px 50px',
+                    gap: 8, padding: '4px 14px 6px',
+                  }}>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Match</span>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', textAlign: 'center' }}>Result</span>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', textAlign: 'center' }}>Pick</span>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', textAlign: 'right' }}>Pts</span>
+                  </div>
+
+                  <div style={{ background: 'var(--card)', borderRadius: 12, border: '1px solid var(--border)', overflow: 'hidden' }}>
+                    {roundMatches.map(m => (
+                      <PredRow
+                        key={m.id}
+                        match={m}
+                        prediction={predByMatch[m.id] ?? null}
+                        userId={selectedId}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+
+            {/* Bonus predictions */}
+            <div style={{ marginBottom: 24 }}>
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 18, marginBottom: 8, color: 'var(--text)' }}>
+                Bonus Picks
+              </h3>
+              <div style={{ background: 'var(--card)', borderRadius: 12, border: '1px solid var(--border)', overflow: 'hidden' }}>
+                {bonus ? (
+                  <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>🏆 World Cup Winner</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ fontWeight: 600, fontSize: 14 }}>{bonus.worldCupWinner}</span>
+                        {bonus.winnerPoints !== null && (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: bonus.winnerPoints > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
+                            +{bonus.winnerPoints}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ height: 1, background: 'var(--border)' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>👟 Top Scorer</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ fontWeight: 600, fontSize: 14 }}>{bonus.topScorer}</span>
+                        {bonus.topScorerPoints !== null && (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: bonus.topScorerPoints > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
+                            +{bonus.topScorerPoints}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {bonusPts > 0 && (
+                      <>
+                        <div style={{ height: 1, background: 'var(--border)' }} />
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>
+                            Bonus total: +{bonusPts} pts
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <p style={{ padding: '20px 18px', color: 'var(--text-muted)', fontSize: 13, textAlign: 'center' }}>
+                    No bonus picks submitted yet.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {roundsWithData.length === 0 && predictions.length === 0 && (
+              <div style={{
+                textAlign: 'center', padding: '48px 24px',
+                background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)',
+              }}>
+                <p style={{ fontSize: 32, marginBottom: 12 }}>📭</p>
+                <p style={{ fontWeight: 600 }}>No predictions yet</p>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {selectedId === user?.id ? "You haven't made any predictions yet." : "This player hasn't made any predictions yet."}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
+      </div>
+    </div>
+  )
+}
