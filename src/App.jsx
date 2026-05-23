@@ -11,6 +11,8 @@ import Matches          from './pages/Matches'
 import Predictions      from './pages/Predictions'
 import BonusPredictions from './pages/BonusPredictions'
 import ViewPredictions  from './pages/ViewPredictions'
+import Leaderboard from './pages/Leaderboard'
+import Rules        from './pages/Rules'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminPanel from './pages/admin/AdminPanel'
 
@@ -40,8 +42,10 @@ export default function App() {
             <RequireAuth><Dashboard /></RequireAuth>
           } />
 
-          {/* Matches — public, no auth required */}
-          <Route path="/matches" element={<Matches />} />
+          {/* Matches, Leaderboard, Rules — public, no auth required */}
+          <Route path="/matches"     element={<Matches />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route path="/rules"       element={<Rules />} />
 
           {/* Authenticated + paid — prediction features */}
           <Route path="/predictions" element={

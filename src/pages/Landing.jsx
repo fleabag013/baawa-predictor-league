@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 
 export default function Landing() {
   const nav = useNavigate()
@@ -39,7 +39,7 @@ export default function Landing() {
           color: 'var(--text)',
           marginBottom: 8,
         }}>
-          Bawa<br />
+          Baawa<br />
           <span style={{ color: 'var(--gold)' }}>Predictor</span><br />
           League
         </h1>
@@ -69,6 +69,15 @@ export default function Landing() {
         <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 40 }}>
           ₹500 entry · Prize pool grows with every player
         </p>
+
+        <div style={{ display: 'flex', gap: 20, justifyContent: 'center', marginTop: 16 }}>
+          <Link to="/leaderboard" style={{ fontSize: 13, color: 'var(--text-muted)', textDecoration: 'none' }}>
+            📊 Leaderboard
+          </Link>
+          <Link to="/rules" style={{ fontSize: 13, color: 'var(--text-muted)', textDecoration: 'none' }}>
+            📖 Rules
+          </Link>
+        </div>
       </div>
     </div>
   )

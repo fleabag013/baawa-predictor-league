@@ -9,13 +9,13 @@ import { isBonusLocked } from '../services/predictions'
 const LIVE_FEATURES = [
   { icon: '⚽', label: 'Predictions',       desc: 'Predict scores · joker doubles your points',         route: '/predictions' },
   { icon: '🎁', label: 'Bonus Picks',       desc: 'Pick World Cup winner & top scorer before June 11',  route: '/bonus' },
+  { icon: '📊', label: 'Leaderboard',       desc: 'Live standings, prize pool & your current rank',     route: '/leaderboard' },
   { icon: '👁', label: 'View Predictions',  desc: 'See what every player predicted',                    route: '/view-predictions' },
   { icon: '📅', label: 'Matches',           desc: 'All fixtures grouped by matchday & round',           route: '/matches' },
+  { icon: '📖', label: 'Rules',             desc: 'Scoring system, jokers, bonus picks & prizes',       route: '/rules' },
 ]
 
-const COMING_SOON = [
-  { icon: '📊', label: 'Leaderboard', desc: 'Full standings with points breakdown — coming soon' },
-]
+const COMING_SOON = []
 
 export default function Dashboard() {
   const { user, logout } = useAuth()
@@ -259,41 +259,9 @@ export default function Dashboard() {
           ))}
         </div>
 
-        {/* Coming soon cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {COMING_SOON.map((f, i) => (
-            <div key={i} style={{
-              background: 'var(--card)',
-              border: '1px solid var(--border)',
-              borderRadius: 12,
-              padding: '14px 18px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              opacity: 0.7,
-            }}>
-              <span style={{ fontSize: 24, minWidth: 32, textAlign: 'center' }}>{f.icon}</span>
-              <div>
-                <p style={{ fontWeight: 600, fontSize: 14 }}>{f.label}</p>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{f.desc}</p>
-              </div>
-              <span style={{
-                marginLeft: 'auto',
-                fontSize: 11,
-                color: 'var(--text-muted)',
-                border: '1px solid var(--border)',
-                padding: '3px 8px',
-                borderRadius: 20,
-                whiteSpace: 'nowrap',
-              }}>
-                Coming soon
-              </span>
-            </div>
-          ))}
-        </div>
 
         <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, marginTop: 32 }}>
-          BPL 2026 · Bawa Predictor League
+          BPL 2026 · Baawa Predictor League
         </p>
       </div>
     </div>
