@@ -1,5 +1,10 @@
-import { collection, query, orderBy, onSnapshot } from 'firebase/firestore'
+import {
+  collection, query, orderBy, onSnapshot,
+  doc, getDocs, setDoc, updateDoc,
+  where, Timestamp, serverTimestamp,
+} from 'firebase/firestore'
 import { db } from '../firebase'
+import { fetchFixtures, fetchResult } from './apiFootball'
 
 // ── Firestore subscription ────────────────────────────────────────────────────
 
@@ -116,5 +121,153 @@ export function formatKickoff(ts) {
     hour:    '2-digit',
     minute:  '2-digit',
     timeZoneName: 'short',
+  })
+}
+
+// ── Round → matchday mapping ──────────────────────────────────────────────────
+
+function mapRound(round) {
+  if (!round) return { matchday: 'Unknown', stage: 'group' }
+  const r = round.toLowerCase()
+  if (r.includes('group stage - 1'))  return { matchday: 'MD1',   stage: 'group' }
+  if (r.includes('group stage - 2'))  return { matchday: 'MD2',   stage: 'group' }
+  if (r.includes('group stage - 3'))  return { matchday: 'MD3',   stage: 'group' }
+  if (r.includes('round of 16'))      return { matchday: 'R16',   stage: 'knockout' }
+  if (r.includes('quarter'))          return { matchday: 'QF',    stage: 'knockout' }
+  if (r.includes('semi'))             return { matchday: 'SF',    stage: 'knockout' }
+  if (r.includes('3rd'))              return { matchday: '3RD',   stage: 'knockout' }
+  if (r.includes('final'))            return { matchday: 'Final', stage: 'knockout' }
+  return { matchday: round, stage: 'group' }
+}
+
+function fixtureToDoc(f) {
+  const { matchday, stage } = mapRound(f.league?.round)
+  return {
+    fixtureId:  f.fixture.id,
+    home:       f.teams.home.name,
+    away:       f.teams.away.name,
+    homeLogo:   f.teams.home.logo,
+    awayLogo:   f.teams.away.logo,
+    group:      f.league?.group  ?? null,
+    venue:      f.fixture.venue?.name ?? null,
+    stage,
+    matchday,
+    kickoff:    Timestamp.fromDate(new Date(f.fixture.date)),
+    status:     f.fixture.status.short,
+    homeScore:  f.goals.home  ?? null,
+    awayScore:  f.goals.away  ?? null,
+    lastSynced: serverTimestamp(),
+  }
+}
+
+// ── Admin sync functions ──────────────────────────────────────────────────────
+// These are called ONLY from the admin panel — never on regular page loads.
+
+/**
+ * Fetches all World Cup 2026 fixtures from API-Football and writes any new
+ * ones to the `matches` collection.  Already-synced fixtures are skipped so
+ * we don't burn API quota re-fetching fixtures we already have.
+ * Returns { added, total }.
+ */
+export async function syncFixtures() {
+  const fixtures = await fetchFixtures()
+  if (!fixtures.length) return { added: 0, total: 0 }
+
+  // Build a set of fixtureIds already in Firestore so we can skip them
+  const existing = await getDocs(collection(db, 'matches'))
+  const existingIds = new Set(existing.docs.map(d => d.data().fixtureId))
+
+  let added = 0
+  for (const f of fixtures) {
+    if (existingIds.has(f.fixture.id)) continue
+    // Use the API fixture id as the Firestore doc id for easy lookup
+    await setDoc(doc(db, 'matches', String(f.fixture.id)), fixtureToDoc(f))
+    added++
+  }
+
+  // Update the cache document so the admin panel can show last-sync info
+  await setDoc(doc(db, 'cache', 'fixtures_2026'), {
+    count:       fixtures.length,
+    added,
+    lastFetched: serverTimestamp(),
+  })
+
+  return { added, total: fixtures.length }
+}
+
+/**
+ * Checks all matches whose kickoff + 105 min has passed and that aren't
+ * yet marked as finished.  Fetches the current result from the API for each
+ * and updates the Firestore doc.
+ * Returns { updated, checked }.
+ */
+export async function syncResults() {
+  const cutoffMs = Date.now() - 105 * 60 * 1000 // 105 min after kickoff
+  const snap     = await getDocs(collection(db, 'matches'))
+
+  const toUpdate = snap.docs.filter(d => {
+    const data       = d.data()
+    const kickoffMs  = data.kickoff?.toMillis?.() ?? 0
+    return kickoffMs < cutoffMs && !isFinished(data.status)
+  })
+
+  let updated = 0
+  for (const d of toUpdate) {
+    const data = d.data()
+    const f    = await fetchResult(data.fixtureId)
+    if (!f) continue
+    await updateDoc(doc(db, 'matches', d.id), {
+      status:     f.fixture.status.short,
+      homeScore:  f.goals.home  ?? null,
+      awayScore:  f.goals.away  ?? null,
+      lastSynced: serverTimestamp(),
+    })
+    updated++
+  }
+
+  // Update results cache doc
+  await setDoc(doc(db, 'cache', 'results_2026'), {
+    lastFetched: serverTimestamp(),
+    updated,
+    checked:     toUpdate.length,
+  }, { merge: true })
+
+  return { updated, checked: toUpdate.length }
+}
+
+// ── One-time Firestore query helpers ─────────────────────────────────────────
+
+/** Returns all group-stage matches for a given matchday (MD1 | MD2 | MD3). */
+export async function getMatchesByMatchday(matchday) {
+  const q    = query(
+    collection(db, 'matches'),
+    where('matchday', '==', matchday),
+    orderBy('kickoff', 'asc'),
+  )
+  const snap = await getDocs(q)
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+}
+
+/** Returns all matches for a given stage ('group' | 'knockout'). */
+export async function getMatchesByStage(stage) {
+  const q    = query(
+    collection(db, 'matches'),
+    where('stage', '==', stage),
+    orderBy('kickoff', 'asc'),
+  )
+  const snap = await getDocs(q)
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+}
+
+/**
+ * Manually overrides the result of a match in Firestore.
+ * Used by the admin panel when API data is wrong or delayed.
+ */
+export async function updateMatchResult(matchId, homeScore, awayScore) {
+  await updateDoc(doc(db, 'matches', matchId), {
+    homeScore,
+    awayScore,
+    status:     'FT',
+    lastSynced: serverTimestamp(),
   })
 }
