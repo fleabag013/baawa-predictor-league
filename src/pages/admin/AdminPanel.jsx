@@ -254,9 +254,9 @@ export default function AdminPanel() {
                 Sync Fixtures
               </h3>
               <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20, lineHeight: 1.6 }}>
-                Fetches all World Cup 2026 fixtures from API-Football (league=1, season=2026) and writes
+                Fetches all FIFA World Cup 2026 fixtures from football-data.org and writes
                 new ones to the <code style={{ color: 'var(--accent)', fontSize: 12 }}>matches</code> collection.
-                Already-synced fixtures are skipped to save quota.
+                Already-synced fixtures are skipped to save API quota.
               </p>
 
               {/* Last fixtures sync info */}
@@ -324,7 +324,7 @@ export default function AdminPanel() {
                 ⚠️ API Quota — Free tier: 100 requests/day
               </p>
               {[
-                'Sync Fixtures uses 1 request for all 80+ matches.',
+                'Sync Fixtures uses 1 request for all 104 WC2026 matches.',
                 'Sync Results uses 1 request per unfinished match — use sparingly.',
                 'Players only read from Firestore — no API calls on page load.',
                 'Set VITE_FOOTBALL_API_KEY in .env before syncing.',
