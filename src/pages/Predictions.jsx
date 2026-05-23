@@ -90,7 +90,7 @@ function PredictionCard({
   return (
     <div style={{
       background:    'var(--bg)',
-      border:        `1px solid ${live ? 'rgba(0,230,118,0.4)' : locked ? 'var(--border)' : 'rgba(0,230,118,0.2)'}`,
+      border:        `1px solid ${live ? 'rgba(196,122,58,0.4)' : locked ? 'var(--border)' : 'rgba(196,122,58,0.2)'}`,
       borderRadius:  12,
       padding:       '16px 18px',
       display:       'flex',
@@ -121,9 +121,9 @@ function PredictionCard({
         {finished && pts !== null && pts !== undefined && (
           <span style={{
             fontSize: 11, fontWeight: 700, padding: '2px 8px',
-            background: pts > 0 ? 'rgba(0,230,118,0.12)' : 'rgba(122,139,160,0.1)',
+            background: pts > 0 ? 'rgba(196,122,58,0.12)' : 'rgba(122,139,160,0.1)',
             color: ptsColor,
-            border: `1px solid ${pts > 0 ? 'rgba(0,230,118,0.3)' : 'var(--border)'}`,
+            border: `1px solid ${pts > 0 ? 'rgba(196,122,58,0.3)' : 'var(--border)'}`,
             borderRadius: 20,
           }}>
             {ptsLabel}
@@ -132,8 +132,8 @@ function PredictionCard({
         {hasJokerHere && (
           <span style={{
             fontSize: 11, fontWeight: 700, padding: '2px 8px',
-            background: 'rgba(255,214,0,0.12)', color: 'var(--gold)',
-            border: '1px solid rgba(255,214,0,0.3)', borderRadius: 20,
+            background: 'rgba(212,147,74,0.12)', color: 'var(--gold)',
+            border: '1px solid rgba(212,147,74,0.3)', borderRadius: 20,
           }}>
             ⚡ Joker
           </span>
@@ -255,9 +255,9 @@ function PredictionCard({
             style={{
               display: 'flex', alignItems: 'center', gap: 5,
               padding: '5px 12px', borderRadius: 20,
-              border: hasJokerHere ? '1px solid rgba(255,214,0,0.3)' : '1px solid transparent',
+              border: hasJokerHere ? '1px solid rgba(212,147,74,0.3)' : '1px solid transparent',
               background: hasJokerHere
-                ? 'rgba(255,214,0,0.15)' : 'rgba(122,139,160,0.1)',
+                ? 'rgba(212,147,74,0.15)' : 'rgba(122,139,160,0.1)',
               color: hasJokerHere
                 ? 'var(--gold)' : (locked || roundJokerUsed)
                 ? 'var(--border)' : 'var(--text-muted)',
@@ -435,7 +435,7 @@ export default function Predictions() {
 
         {/* Joker info banner */}
         <div style={{
-          background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.2)',
+          background: 'rgba(212,147,74,0.06)', border: '1px solid rgba(212,147,74,0.2)',
           borderRadius: 10, padding: '10px 16px', marginBottom: 20,
           display: 'flex', alignItems: 'flex-start', gap: 10,
         }}>

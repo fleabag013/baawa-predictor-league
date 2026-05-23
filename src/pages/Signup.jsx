@@ -4,6 +4,7 @@ import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'fire
 import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import PinInput from '../components/PinInput'
+import BaawaLogo from '../components/BaawaLogo'
 
 const STEPS = ['Username', 'Set PIN', 'Confirm PIN']
 
@@ -87,12 +88,14 @@ export default function Signup() {
 
   return (
     <div className="page fade-in">
+      {/* Logo above card */}
+      <div style={{ marginBottom: 28, textAlign: 'center' }}>
+        <BaawaLogo height={72} style={{ margin: '0 auto' }} />
+      </div>
+
       <div className="card">
         {/* Header */}
         <div className="text-center mb-24">
-          <p style={{ fontFamily: 'var(--font-heading)', fontSize: 12, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 6 }}>
-            BPL 2026
-          </p>
           <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 36, color: 'var(--text)' }}>
             Create Account
           </h1>

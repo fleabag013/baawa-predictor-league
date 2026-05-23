@@ -82,7 +82,7 @@ function PredRow({ match, prediction, userId }) {
       alignItems: 'center',
       gap: 8,
       padding: '10px 14px',
-      borderBottom: '1px solid rgba(26,45,74,0.6)',
+      borderBottom: '1px solid rgba(42,58,46,0.6)',
       fontSize: 13,
     }}>
       {/* Teams */}

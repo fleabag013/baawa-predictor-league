@@ -4,6 +4,7 @@ import { collection, getDocs, doc, updateDoc, orderBy, query, getDoc } from 'fir
 import { db } from '../../firebase'
 import { useAuth } from '../../contexts/AuthContext'
 import PinInput from '../../components/PinInput'
+import BaawaLogo from '../../components/BaawaLogo'
 import { syncFixtures, syncResults } from '../../services/matches'
 import { calculateAllScores, calculateBonusScores, countPredictions } from '../../services/predictions'
 import { syncSquads } from '../../services/squads'
@@ -229,8 +230,8 @@ export default function AdminPanel() {
         marginTop: 14, fontSize: 13, lineHeight: 1.6,
         color: isErr ? 'var(--red)' : 'var(--accent)',
         padding: '10px 14px',
-        background: isErr ? 'rgba(255,23,68,0.06)' : 'rgba(0,230,118,0.06)',
-        border: `1px solid ${isErr ? 'rgba(255,23,68,0.2)' : 'rgba(0,230,118,0.2)'}`,
+        background: isErr ? 'rgba(255,23,68,0.06)' : 'rgba(196,122,58,0.06)',
+        border: `1px solid ${isErr ? 'rgba(255,23,68,0.2)' : 'rgba(196,122,58,0.2)'}`,
         borderRadius: 8,
       }}>
         {msg}
@@ -244,9 +245,9 @@ export default function AdminPanel() {
 
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
-          <div>
-            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--text-muted)' }}>BPL 2026</p>
-            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--text)' }}>Admin Panel</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <BaawaLogo height={40} />
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, color: 'var(--text)', lineHeight: 1 }}>Admin Panel</h1>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-secondary" style={{ width: 'auto', padding: '8px 14px', fontSize: 13 }} onClick={fetchUsers}>
@@ -437,7 +438,7 @@ export default function AdminPanel() {
 
             {/* API quota reminder */}
             <div style={{
-              border: '1px solid rgba(255,214,0,0.2)', background: 'rgba(255,214,0,0.05)',
+              border: '1px solid rgba(212,147,74,0.2)', background: 'rgba(212,147,74,0.05)',
               borderRadius: 10, padding: '12px 16px',
             }}>
               <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -450,7 +451,7 @@ export default function AdminPanel() {
                 'Players only read from Firestore — no API calls on page load.',
                 'Set VITE_FOOTBALL_API_KEY in .env before syncing.',
               ].map((n, i) => (
-                <p key={i} style={{ fontSize: 12, color: 'var(--text-muted)', paddingLeft: 10, borderLeft: '2px solid rgba(255,214,0,0.3)', marginBottom: 6 }}>
+                <p key={i} style={{ fontSize: 12, color: 'var(--text-muted)', paddingLeft: 10, borderLeft: '2px solid rgba(212,147,74,0.3)', marginBottom: 6 }}>
                   {n}
                 </p>
               ))}
@@ -615,7 +616,7 @@ export default function AdminPanel() {
                   <div key={p.label} style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     padding: '10px 14px', background: 'var(--bg)', borderRadius: 8,
-                    border: `1px solid ${p.mystery ? 'rgba(255,214,0,0.15)' : 'var(--border)'}`,
+                    border: `1px solid ${p.mystery ? 'rgba(212,147,74,0.15)' : 'var(--border)'}`,
                   }}>
                     <div>
                       <span style={{ fontSize: 14 }}>{p.label}</span>

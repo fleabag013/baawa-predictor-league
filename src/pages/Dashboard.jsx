@@ -5,6 +5,7 @@ import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { getActiveMatchday, MATCHDAY_LABELS } from '../services/matches'
 import { isBonusLocked } from '../services/predictions'
+import BaawaLogo from '../components/BaawaLogo'
 
 const LIVE_FEATURES = [
   { icon: '⚽', label: 'Predictions',       desc: 'Predict scores · joker doubles your points',         route: '/predictions' },
@@ -91,11 +92,9 @@ export default function Dashboard() {
 
         {/* Top bar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
-          <div>
-            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 2 }}>
-              BPL 2026
-            </p>
-            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, color: 'var(--text)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <BaawaLogo height={36} />
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 26, color: 'var(--text)', lineHeight: 1 }}>
               Dashboard
             </h1>
           </div>
@@ -110,7 +109,7 @@ export default function Dashboard() {
           <div style={{
             position: 'absolute', top: -40, right: -40,
             width: 180, height: 180,
-            background: 'radial-gradient(circle, rgba(0,230,118,0.12) 0%, transparent 70%)',
+            background: 'radial-gradient(circle, rgba(196,122,58,0.12) 0%, transparent 70%)',
             pointerEvents: 'none',
           }} />
           <div style={{ position: 'relative' }}>
@@ -180,8 +179,8 @@ export default function Dashboard() {
             {/* Joker reminder — only when there's an active round */}
             {dashData.activeRound && (
               <div style={{
-                background: 'rgba(255,214,0,0.05)',
-                border: `1px solid ${dashData.jokerMatchName ? 'rgba(255,214,0,0.35)' : 'rgba(255,214,0,0.12)'}`,
+                background: 'rgba(212,147,74,0.05)',
+                border: `1px solid ${dashData.jokerMatchName ? 'rgba(212,147,74,0.35)' : 'rgba(212,147,74,0.12)'}`,
                 borderRadius: 10, padding: '10px 14px',
                 display: 'flex', alignItems: 'center', gap: 8,
               }}>
@@ -196,8 +195,8 @@ export default function Dashboard() {
 
             {/* Bonus reminder — always shown */}
             <div style={{
-              background: dashData.bonusSaved ? 'rgba(0,230,118,0.04)' : 'rgba(255,214,0,0.04)',
-              border: `1px solid ${dashData.bonusSaved ? 'rgba(0,230,118,0.2)' : 'rgba(255,214,0,0.12)'}`,
+              background: dashData.bonusSaved ? 'rgba(196,122,58,0.04)' : 'rgba(212,147,74,0.04)',
+              border: `1px solid ${dashData.bonusSaved ? 'rgba(196,122,58,0.2)' : 'rgba(212,147,74,0.12)'}`,
               borderRadius: 10, padding: '10px 14px',
               display: 'flex', alignItems: 'center', gap: 8,
             }}>
@@ -215,8 +214,8 @@ export default function Dashboard() {
 
         {/* Tournament info banner */}
         <div style={{
-          background: 'rgba(0,230,118,0.05)',
-          border: '1px solid rgba(0,230,118,0.15)',
+          background: 'rgba(196,122,58,0.05)',
+          border: '1px solid rgba(196,122,58,0.15)',
           borderRadius: 12,
           padding: '14px 18px',
           marginBottom: 20,
@@ -240,14 +239,14 @@ export default function Dashboard() {
               key={i}
               onClick={() => nav(f.route)}
               style={{
-                background: 'var(--card)', border: '1px solid rgba(0,230,118,0.3)',
+                background: 'var(--card)', border: '1px solid rgba(196,122,58,0.3)',
                 borderRadius: 12, padding: '14px 18px',
                 display: 'flex', alignItems: 'center', gap: 14,
                 cursor: 'pointer', width: '100%', textAlign: 'left',
                 transition: 'border-color 0.18s, transform 0.18s',
               }}
               onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.transform = 'translateY(-1px)' }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(0,230,118,0.3)'; e.currentTarget.style.transform = 'none' }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(196,122,58,0.3)'; e.currentTarget.style.transform = 'none' }}
             >
               <span style={{ fontSize: 24, minWidth: 32, textAlign: 'center' }}>{f.icon}</span>
               <div>

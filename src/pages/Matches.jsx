@@ -25,7 +25,7 @@ function MatchCard({ match, isActive }) {
   return (
     <div style={{
       background:   'var(--bg)',
-      border:       `1px solid ${live ? 'rgba(0,230,118,0.4)' : 'var(--border)'}`,
+      border:       `1px solid ${live ? 'rgba(196,122,58,0.4)' : 'var(--border)'}`,
       borderRadius: 12,
       padding:      '16px 18px',
       display:      'flex',
@@ -155,8 +155,8 @@ function RoundSection({ matchday, matches, active }) {
         {isActive && (
           <span style={{
             fontSize: 10, fontWeight: 700, padding: '3px 10px',
-            background: 'rgba(0,230,118,0.12)', color: 'var(--accent)',
-            border: '1px solid rgba(0,230,118,0.3)', borderRadius: 20,
+            background: 'rgba(196,122,58,0.12)', color: 'var(--accent)',
+            border: '1px solid rgba(196,122,58,0.3)', borderRadius: 20,
             textTransform: 'uppercase', letterSpacing: '0.08em',
           }}>
             Active
@@ -244,8 +244,8 @@ export default function Matches() {
         {/* Active matchday banner */}
         {active && (
           <div style={{
-            background: 'rgba(0,230,118,0.06)',
-            border:     '1px solid rgba(0,230,118,0.2)',
+            background: 'rgba(196,122,58,0.06)',
+            border:     '1px solid rgba(196,122,58,0.2)',
             borderRadius: 10,
             padding:    '10px 16px',
             marginBottom: 20,

@@ -1,48 +1,37 @@
 import { useNavigate, Link } from 'react-router-dom'
+import BaawaLogo from '../components/BaawaLogo'
 
 export default function Landing() {
   const nav = useNavigate()
 
   return (
     <div className="page fade-in" style={{ gap: 0 }}>
-      {/* Background grid pattern */}
+      {/* Background — subtle mountain-ridge tinted gradient */}
       <div style={{
         position: 'fixed', inset: 0, zIndex: 0,
-        backgroundImage: `radial-gradient(circle at 50% 0%, rgba(0,230,118,0.07) 0%, transparent 60%),
-          repeating-linear-gradient(0deg, transparent, transparent 59px, rgba(26,45,74,0.4) 60px),
-          repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(26,45,74,0.4) 60px)`,
+        backgroundImage: `radial-gradient(circle at 50% 0%, rgba(196,122,58,0.06) 0%, transparent 60%),
+          repeating-linear-gradient(0deg, transparent, transparent 59px, rgba(42,58,46,0.25) 60px),
+          repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(42,58,46,0.25) 60px)`,
         pointerEvents: 'none'
       }} />
 
       <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 480, textAlign: 'center' }}>
-        {/* Trophy icon */}
-        <div style={{ fontSize: 64, marginBottom: 16, filter: 'drop-shadow(0 0 24px rgba(255,214,0,0.5))' }}>
-          🏆
+
+        {/* Brand mark — hero size */}
+        <div style={{ marginBottom: 28 }}>
+          <BaawaLogo height={130} style={{ margin: '0 auto' }} />
         </div>
 
         <p style={{
-          fontFamily: 'var(--font-heading)',
-          fontSize: 13,
-          letterSpacing: '0.3em',
-          color: 'var(--accent)',
+          fontFamily: 'var(--font-body)',
+          fontSize: 11,
+          letterSpacing: '0.32em',
+          color: 'var(--text-muted)',
           marginBottom: 8,
           textTransform: 'uppercase'
         }}>
           FIFA World Cup 2026
         </p>
-
-        <h1 style={{
-          fontFamily: 'var(--font-heading)',
-          fontSize: 'clamp(48px, 10vw, 72px)',
-          lineHeight: 0.95,
-          letterSpacing: '0.03em',
-          color: 'var(--text)',
-          marginBottom: 8,
-        }}>
-          Baawa<br />
-          <span style={{ color: 'var(--gold)' }}>Predictor</span><br />
-          League
-        </h1>
 
         <p style={{
           color: 'var(--text-muted)',

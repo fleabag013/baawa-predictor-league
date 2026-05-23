@@ -48,8 +48,8 @@ function ScoreRow({ label, pts, sub, highlight }) {
       alignItems: 'center',
       padding: '9px 12px',
       borderRadius: 8,
-      background: highlight ? 'rgba(0,230,118,0.05)' : 'var(--bg)',
-      border: `1px solid ${highlight ? 'rgba(0,230,118,0.2)' : 'var(--border)'}`,
+      background: highlight ? 'rgba(196,122,58,0.05)' : 'var(--bg)',
+      border: `1px solid ${highlight ? 'rgba(196,122,58,0.2)' : 'var(--border)'}`,
       marginBottom: 6,
     }}>
       <div>
@@ -71,8 +71,8 @@ function ScoreRow({ label, pts, sub, highlight }) {
 function Example({ scenario, points, note }) {
   return (
     <div style={{
-      background: 'rgba(0,230,118,0.04)',
-      border: '1px solid rgba(0,230,118,0.15)',
+      background: 'rgba(196,122,58,0.04)',
+      border: '1px solid rgba(196,122,58,0.15)',
       borderRadius: 10,
       padding: '12px 14px',
       marginBottom: 8,
@@ -214,8 +214,8 @@ export default function Rules() {
               <div key={w.round} style={{
                 display: 'flex', gap: 12,
                 padding: '10px 14px',
-                background: w.gold ? 'rgba(255,214,0,0.05)' : 'var(--bg)',
-                border: `1px solid ${w.gold ? 'rgba(255,214,0,0.2)' : 'var(--border)'}`,
+                background: w.gold ? 'rgba(212,147,74,0.05)' : 'var(--bg)',
+                border: `1px solid ${w.gold ? 'rgba(212,147,74,0.2)' : 'var(--border)'}`,
                 borderRadius: 10,
               }}>
                 <div>
@@ -232,8 +232,8 @@ export default function Rules() {
         {/* ── 4. Joker Rules ── */}
         <Section icon="⚡" title="Joker Rules">
           <div style={{
-            background: 'rgba(255,214,0,0.06)',
-            border: '1px solid rgba(255,214,0,0.2)',
+            background: 'rgba(212,147,74,0.06)',
+            border: '1px solid rgba(212,147,74,0.2)',
             borderRadius: 10,
             padding: '12px 14px',
             marginBottom: 14,
@@ -312,7 +312,7 @@ export default function Rules() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
             {[
-              { label: '🥇 1st Place',  pct: '50%', color: '#ffd600' },
+              { label: '🥇 1st Place',  pct: '50%', color: '#D4934A' },
               { label: '🥈 2nd Place',  pct: '25%', color: '#c0c7d0' },
               { label: '🥉 3rd Place',  pct: '15%', color: '#cd7f32' },
               { label: '🎭 ???',        pct: '10%', color: 'var(--text-muted)', mystery: true },
@@ -321,7 +321,7 @@ export default function Rules() {
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 padding: '10px 14px',
                 background: 'var(--bg)',
-                border: `1px solid ${p.mystery ? 'rgba(255,214,0,0.12)' : 'var(--border)'}`,
+                border: `1px solid ${p.mystery ? 'rgba(212,147,74,0.12)' : 'var(--border)'}`,
                 borderRadius: 8,
               }}>
                 <span style={{ fontSize: 14 }}>{p.label}</span>

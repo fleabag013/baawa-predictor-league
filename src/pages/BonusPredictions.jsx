@@ -144,7 +144,7 @@ function PlayerDropdown({ players, value, onChange, disabled }) {
                 style={{
                   padding: '9px 14px', cursor: 'pointer', fontSize: 13, lineHeight: 1.4,
                   borderBottom: '1px solid rgba(255,255,255,0.04)',
-                  background: p.name === value ? 'rgba(0,230,118,0.08)' : 'transparent',
+                  background: p.name === value ? 'rgba(196,122,58,0.08)' : 'transparent',
                   display: 'flex', alignItems: 'center', gap: 8,
                 }}
               >
@@ -265,7 +265,7 @@ export default function BonusPredictions() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
           <div>
             <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 2 }}>
-              WCPL 2026
+              BPL 2026
             </p>
             <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--text)' }}>
               Bonus Picks
@@ -294,7 +294,7 @@ export default function BonusPredictions() {
           </div>
         ) : (
           <div style={{
-            background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.2)',
+            background: 'rgba(212,147,74,0.06)', border: '1px solid rgba(212,147,74,0.2)',
             borderRadius: 10, padding: '12px 16px', marginBottom: 20,
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
@@ -396,8 +396,8 @@ export default function BonusPredictions() {
               <p style={{
                 fontSize: 13, marginTop: 16, padding: '10px 14px', borderRadius: 8,
                 color:      msg.startsWith('Error') ? 'var(--red)'    : 'var(--accent)',
-                background: msg.startsWith('Error') ? 'rgba(255,23,68,0.06)' : 'rgba(0,230,118,0.06)',
-                border:     msg.startsWith('Error') ? '1px solid rgba(255,23,68,0.2)' : '1px solid rgba(0,230,118,0.2)',
+                background: msg.startsWith('Error') ? 'rgba(255,23,68,0.06)' : 'rgba(196,122,58,0.06)',
+                border:     msg.startsWith('Error') ? '1px solid rgba(255,23,68,0.2)' : '1px solid rgba(196,122,58,0.2)',
               }}>
                 {msg}
               </p>
@@ -519,8 +519,8 @@ export default function BonusPredictions() {
                 <p style={{
                   fontSize: 13, marginBottom: 16, padding: '10px 14px', borderRadius: 8,
                   color:      msg.startsWith('Error') ? 'var(--red)'    : 'var(--accent)',
-                  background: msg.startsWith('Error') ? 'rgba(255,23,68,0.06)' : 'rgba(0,230,118,0.06)',
-                  border:     msg.startsWith('Error') ? '1px solid rgba(255,23,68,0.2)' : '1px solid rgba(0,230,118,0.2)',
+                  background: msg.startsWith('Error') ? 'rgba(255,23,68,0.06)' : 'rgba(196,122,58,0.06)',
+                  border:     msg.startsWith('Error') ? '1px solid rgba(255,23,68,0.2)' : '1px solid rgba(196,122,58,0.2)',
                 }}>
                   {msg}
                 </p>
