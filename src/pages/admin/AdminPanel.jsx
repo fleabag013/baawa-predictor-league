@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import PinInput from '../../components/PinInput'
 import { syncFixtures, syncResults } from '../../services/matches'
 import { calculateAllScores, calculateBonusScores, countPredictions } from '../../services/predictions'
+import { syncSquads } from '../../services/squads'
 
 export default function AdminPanel() {
   const { adminLogout } = useAuth()
@@ -34,6 +35,11 @@ export default function AdminPanel() {
   const [syncResultsMsg, setSyncResultsMsg]   = useState('')
   const [resultsCache, setResultsCache]       = useState(null)
 
+  // ── Squads sync state ──
+  const [syncingSquads, setSyncingSquads]     = useState(false)
+  const [syncSquadsMsg, setSyncSquadsMsg]     = useState('')
+  const [squadsCache, setSquadsCache]         = useState(null)
+
   // ── Scoring state ──
   const [scoring,     setScoring]     = useState(false)
   const [scoringMsg,  setScoringMsg]  = useState('')
@@ -61,12 +67,14 @@ export default function AdminPanel() {
 
   const fetchCacheDocs = useCallback(async () => {
     try {
-      const [fSnap, rSnap] = await Promise.all([
+      const [fSnap, rSnap, sSnap] = await Promise.all([
         getDoc(doc(db, 'cache', 'fixtures_2026')),
         getDoc(doc(db, 'cache', 'results_2026')),
+        getDoc(doc(db, 'cache', 'squads_2026')),
       ])
       setFixturesCache(fSnap.exists() ? fSnap.data() : null)
       setResultsCache(rSnap.exists()  ? rSnap.data()  : null)
+      setSquadsCache(sSnap.exists()   ? sSnap.data()  : null)
     } catch {
       // non-critical — just won't show last-sync info
     }
@@ -118,6 +126,20 @@ export default function AdminPanel() {
       setSyncResultsMsg(`Error: ${err.message ?? 'Sync failed.'}`)
     } finally {
       setSyncingResults(false)
+    }
+  }
+
+  async function handleSyncSquads() {
+    setSyncingSquads(true)
+    setSyncSquadsMsg('')
+    try {
+      const { total } = await withFirestoreTimeout(syncSquads(), 'Sync Squads')
+      setSyncSquadsMsg(`✓ Done — ${total} players written to Firestore.`)
+      await fetchCacheDocs()
+    } catch (err) {
+      setSyncSquadsMsg(`Error: ${err.message ?? 'Sync failed.'}`)
+    } finally {
+      setSyncingSquads(false)
     }
   }
 
@@ -378,6 +400,39 @@ export default function AdminPanel() {
               <SyncResult msg={syncResultsMsg} />
             </div>
 
+            {/* Sync Squads card */}
+            <div className="card">
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 4 }}>
+                Sync Squads
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20, lineHeight: 1.6 }}>
+                Fetches all 48 WC 2026 team squads from football-data.org and caches every player
+                in the <code style={{ color: 'var(--accent)', fontSize: 12 }}>players</code> collection.
+                Enables the searchable Top Scorer dropdown in Bonus Picks. Run once after squads are confirmed.
+              </p>
+
+              {squadsCache && (
+                <div style={syncCard}>
+                  <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Last Squad Sync
+                  </p>
+                  <p style={{ fontWeight: 600 }}>
+                    {squadsCache.total ?? '—'} players · {squadsCache.teamCount ?? '—'} teams
+                  </p>
+                  <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {squadsCache.lastFetched
+                      ? squadsCache.lastFetched.toDate().toLocaleString('en-IN')
+                      : 'Never'}
+                  </p>
+                </div>
+              )}
+
+              <button className="btn btn-secondary" onClick={handleSyncSquads} disabled={syncingSquads}>
+                {syncingSquads ? <><span className="spinner" /> Syncing squads…</> : '👥 Sync Squads'}
+              </button>
+              <SyncResult msg={syncSquadsMsg} />
+            </div>
+
             {/* API quota reminder */}
             <div style={{
               border: '1px solid rgba(255,214,0,0.2)', background: 'rgba(255,214,0,0.05)',
@@ -388,6 +443,7 @@ export default function AdminPanel() {
               </p>
               {[
                 'Sync Fixtures uses 1 request for all 104 WC2026 matches.',
+                'Sync Squads uses 1 request for all 48 team squads.',
                 'Sync Results uses 1 request per unfinished match — use sparingly.',
                 'Players only read from Firestore — no API calls on page load.',
                 'Set VITE_FOOTBALL_API_KEY in .env before syncing.',

@@ -263,7 +263,7 @@ function PredictionCard({
             }}
           >
             <span>⚡</span>
-            <span>{hasJokerHere ? 'Joker on' : 'Joker'}</span>
+            <span>{hasJokerHere ? 'Joker on' : roundJokerUsed ? 'Move Joker' : 'Joker'}</span>
           </button>
 
           {/* Save indicator */}

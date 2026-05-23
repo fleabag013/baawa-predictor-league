@@ -47,25 +47,26 @@ const jokerDocId = (userId, round)   => `${userId}_${round}`
 // ── Match predictions ──────────────────────────────────────────────────────────
 
 /**
- * Save (or overwrite) a score prediction.
- * Preserves existing isJoker / points fields.
- * Throws if the match is locked.
+ * Save (or overwrite) a score prediction for a single match.
+ * Uses setDoc with merge so that isJoker and points fields written by
+ * toggleJoker / calculateAllScores are never clobbered by an edit.
+ * Document ID format ${userId}_${matchId} guarantees one doc per player+match.
+ * Throws if the match is within 60 minutes of kickoff.
  */
 export async function submitPrediction(userId, matchId, homeScore, awayScore, kickoff) {
   if (isMatchLocked(kickoff)) throw new Error('Match is locked for predictions.')
 
-  const ref      = doc(db, 'predictions', predDocId(userId, matchId))
-  const existing = (await getDoc(ref)).data() ?? {}
-
-  await setDoc(ref, {
-    userId,
-    matchId,
-    homeScore:   Number(homeScore),
-    awayScore:   Number(awayScore),
-    isJoker:     existing.isJoker  ?? false,
-    submittedAt: serverTimestamp(),
-    points:      existing.points   ?? null,
-  })
+  await setDoc(
+    doc(db, 'predictions', predDocId(userId, matchId)),
+    {
+      userId,
+      matchId,
+      homeScore:   Number(homeScore),
+      awayScore:   Number(awayScore),
+      submittedAt: serverTimestamp(),
+    },
+    { merge: true },   // preserves isJoker and points set by other operations
+  )
 }
 
 /** All predictions for a user, as an array. */

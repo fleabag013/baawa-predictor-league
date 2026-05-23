@@ -43,3 +43,10 @@ export async function fetchFixtures() {
 export async function fetchResult(matchId) {
   return apiFetch(`/matches/${matchId}`)
 }
+
+// Fetch all WC 2026 teams including their full squads.
+// Returns the teams array from the response.
+export async function fetchSquads() {
+  const data = await apiFetch('/competitions/WC/teams?season=2026')
+  return data.teams ?? []
+}
