@@ -79,13 +79,26 @@ export default function AdminPanel() {
 
   useEffect(() => { fetchUsers(); fetchCacheDocs() }, [fetchUsers, fetchCacheDocs])
 
+  // ── Sync helpers ──
+  // Wraps any Firestore operation with a 30s timeout and a clear error for the
+  // "Firestore API not enabled" case (permission-denied / API disabled).
+  function withFirestoreTimeout(promise, label = 'Operation') {
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(
+        `${label} timed out (30 s). Firestore may not be enabled — ` +
+        'go to console.firebase.google.com → your project → Firestore → Create database.'
+      )), 30_000)
+    )
+    return Promise.race([promise, timeout])
+  }
+
   // ── Sync handlers ──
   async function handleSyncFixtures() {
     setSyncing(true)
     setSyncMsg('')
     try {
-      const { added, total } = await syncFixtures()
-      setSyncMsg(`✓ Done — ${total} fixtures found, ${added} new added to Firestore.`)
+      const { added, total } = await withFirestoreTimeout(syncFixtures(), 'Sync Fixtures')
+      setSyncMsg(`✓ Done — ${total} fixtures found, ${added} written to Firestore.`)
       await fetchCacheDocs()
     } catch (err) {
       setSyncMsg(`Error: ${err.message ?? 'Sync failed.'}`)
@@ -98,7 +111,7 @@ export default function AdminPanel() {
     setSyncingResults(true)
     setSyncResultsMsg('')
     try {
-      const { updated, checked } = await syncResults()
+      const { updated, checked } = await withFirestoreTimeout(syncResults(), 'Sync Results')
       setSyncResultsMsg(`✓ Done — checked ${checked} match${checked !== 1 ? 'es' : ''}, updated ${updated}.`)
       await fetchCacheDocs()
     } catch (err) {

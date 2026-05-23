@@ -1,6 +1,6 @@
 import {
   collection, query, orderBy, onSnapshot,
-  doc, getDocs, setDoc, updateDoc,
+  doc, getDocs, setDoc, updateDoc, writeBatch,
   where, Timestamp, serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '../firebase'
@@ -189,32 +189,28 @@ export async function syncFixtures() {
   const matches = await fetchFixtures()
   if (!matches.length) return { added: 0, total: 0 }
 
-  // Build a set of matchIds already in Firestore so we can skip them
-  const existing    = await getDocs(collection(db, 'matches'))
-  const existingIds = new Set(existing.docs.map(d => d.data().matchId))
-
-  const toAdd = matches.filter(m => !existingIds.has(m.id))
-
-  // Fire writes in parallel chunks — 5 concurrent requests at once.
-  // CHUNK=5 stays under the browser's 6-connection-per-domain limit so all
-  // five Write channels get dedicated connections and resolve without queuing.
-  const CHUNK = 5
-  for (let i = 0; i < toAdd.length; i += CHUNK) {
-    await Promise.all(
-      toAdd.slice(i, i + CHUNK).map(match =>
-        setDoc(doc(db, 'matches', String(match.id)), matchToDoc(match))
-      )
-    )
+  // Use writeBatch for all 104 docs in a single atomic operation.
+  // batch.set is idempotent — already-synced matches are simply overwritten.
+  // Firestore batch limit is 500 writes, so one batch covers all WC 2026 matches.
+  // This avoids the need for a getDocs pre-read (which hangs on some browsers
+  // due to gRPC-web Listen channel conflicts with concurrent subscriptions).
+  const BATCH_SIZE = 500
+  for (let i = 0; i < matches.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db)
+    for (const match of matches.slice(i, i + BATCH_SIZE)) {
+      batch.set(doc(db, 'matches', String(match.id)), matchToDoc(match))
+    }
+    await batch.commit()
   }
 
   // Update the cache document for last-sync info in the admin panel
   await setDoc(doc(db, 'cache', 'fixtures_2026'), {
     count:       matches.length,
-    added:       toAdd.length,
+    added:       matches.length,
     lastFetched: serverTimestamp(),
   })
 
-  return { added: toAdd.length, total: matches.length }
+  return { added: matches.length, total: matches.length }
 }
 
 /**
