@@ -1,5 +1,10 @@
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { collection, getDocs, query, where, getDoc, doc } from 'firebase/firestore'
+import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
+import { getActiveMatchday, MATCHDAY_LABELS } from '../services/matches'
+import { isBonusLocked } from '../services/predictions'
 
 const LIVE_FEATURES = [
   { icon: '⚽', label: 'Predictions',       desc: 'Predict scores · joker doubles your points',         route: '/predictions' },
@@ -16,6 +21,65 @@ export default function Dashboard() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
 
+  const [dashData, setDashData] = useState(null)
+
+  // ── Load dashboard stats ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (!user?.id) return
+
+    async function load() {
+      try {
+        const [predSnap, bonusDoc, matchSnap] = await Promise.all([
+          getDocs(query(collection(db, 'predictions'), where('userId', '==', user.id))),
+          getDoc(doc(db, 'bonusPredictions', user.id)),
+          getDocs(collection(db, 'matches')),
+        ])
+
+        // Points totals
+        const preds    = predSnap.docs.map(d => d.data())
+        const matchPts = preds.reduce((s, p) => s + (p.points ?? 0), 0)
+        const bonus    = bonusDoc.exists() ? bonusDoc.data() : null
+        const bonusPts = bonus ? (bonus.winnerPoints ?? 0) + (bonus.topScorerPoints ?? 0) : 0
+
+        // Active round + remaining predictions
+        const allMatches  = matchSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+        const active      = getActiveMatchday(allMatches)
+        const predMatchIds = new Set(preds.map(p => p.matchId))
+
+        let remaining = null
+        let jokerMatchName = null
+
+        if (active) {
+          const activeMatches = allMatches.filter(m => m.matchday === active)
+          const notSubmitted  = activeMatches.filter(m => !predMatchIds.has(m.id)).length
+          remaining = { total: activeMatches.length, not: notSubmitted }
+
+          // Check joker for active round
+          const jokerDoc = await getDoc(doc(db, 'jokers', `${user.id}_${active}`))
+          if (jokerDoc.exists()) {
+            const jMatchId = jokerDoc.data().matchId
+            const jMatch   = allMatches.find(m => m.id === jMatchId)
+            jokerMatchName = jMatch ? `${jMatch.home} vs ${jMatch.away}` : null
+          }
+        }
+
+        setDashData({
+          totalPts:      matchPts + bonusPts,
+          hasPoints:     matchPts > 0 || bonusPts > 0,
+          remaining,
+          activeRound:   active,
+          activeLabel:   MATCHDAY_LABELS[active] ?? active,
+          jokerMatchName,
+          bonusSaved:    !!bonus,
+        })
+      } catch (err) {
+        console.error('Dashboard load error:', err)
+      }
+    }
+
+    load()
+  }, [user?.id])
+
   function handleLogout() {
     logout()
     nav('/')
@@ -29,7 +93,7 @@ export default function Dashboard() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
           <div>
             <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 2 }}>
-              WCPL 2026
+              BPL 2026
             </p>
             <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, color: 'var(--text)' }}>
               Dashboard
@@ -41,7 +105,7 @@ export default function Dashboard() {
         </div>
 
         {/* Welcome card */}
-        <div className="card" style={{ marginBottom: 20, position: 'relative', overflow: 'hidden' }}>
+        <div className="card" style={{ marginBottom: 16, position: 'relative', overflow: 'hidden' }}>
           {/* Glow */}
           <div style={{
             position: 'absolute', top: -40, right: -40,
@@ -60,6 +124,94 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        {/* Stats cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+          {/* Total Points */}
+          <div style={{
+            background: 'var(--card)', border: '1px solid var(--border)',
+            borderRadius: 12, padding: '14px 16px', textAlign: 'center',
+          }}>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 36, color: 'var(--gold)', lineHeight: 1 }}>
+              {dashData ? dashData.totalPts : '—'}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Total Points
+            </div>
+            {dashData && !dashData.hasPoints && (
+              <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>not scored yet</div>
+            )}
+          </div>
+
+          {/* Picks Remaining */}
+          <div style={{
+            background: 'var(--card)', border: '1px solid var(--border)',
+            borderRadius: 12, padding: '14px 16px', textAlign: 'center',
+          }}>
+            {dashData?.remaining ? (
+              <>
+                <div style={{
+                  fontFamily: 'var(--font-heading)', fontSize: 36, lineHeight: 1,
+                  color: dashData.remaining.not > 0 ? 'var(--gold)' : 'var(--accent)',
+                }}>
+                  {dashData.remaining.not}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  {dashData.remaining.not > 0 ? 'Picks Left' : 'All Submitted!'}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                  {dashData.remaining.total - dashData.remaining.not}/{dashData.remaining.total} this round
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontFamily: 'var(--font-heading)', fontSize: 36, color: 'var(--text-muted)', lineHeight: 1 }}>—</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Picks Remaining
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Reminders */}
+        {dashData && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+            {/* Joker reminder — only when there's an active round */}
+            {dashData.activeRound && (
+              <div style={{
+                background: 'rgba(255,214,0,0.05)',
+                border: `1px solid ${dashData.jokerMatchName ? 'rgba(255,214,0,0.35)' : 'rgba(255,214,0,0.12)'}`,
+                borderRadius: 10, padding: '10px 14px',
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span>⚡</span>
+                <span style={{ fontSize: 13, color: dashData.jokerMatchName ? 'var(--gold)' : 'var(--text-muted)' }}>
+                  {dashData.jokerMatchName
+                    ? `Joker placed on ${dashData.jokerMatchName}`
+                    : `Don't forget your Joker for ${dashData.activeLabel ?? 'this round'}!`}
+                </span>
+              </div>
+            )}
+
+            {/* Bonus reminder — always shown */}
+            <div style={{
+              background: dashData.bonusSaved ? 'rgba(0,230,118,0.04)' : 'rgba(255,214,0,0.04)',
+              border: `1px solid ${dashData.bonusSaved ? 'rgba(0,230,118,0.2)' : 'rgba(255,214,0,0.12)'}`,
+              borderRadius: 10, padding: '10px 14px',
+              display: 'flex', alignItems: 'center', gap: 8,
+            }}>
+              <span>🏆</span>
+              <span style={{ fontSize: 13, color: dashData.bonusSaved ? 'var(--accent)' : 'var(--text-muted)' }}>
+                {dashData.bonusSaved
+                  ? 'Bonus predictions submitted ✅'
+                  : isBonusLocked()
+                  ? 'Bonus predictions are now locked'
+                  : 'Submit your bonus picks before June 11'}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Tournament info banner */}
         <div style={{
@@ -141,7 +293,7 @@ export default function Dashboard() {
         </div>
 
         <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, marginTop: 32 }}>
-          WCPL 2026 · World Cup Predictors League
+          BPL 2026 · Bawa Predictor League
         </p>
       </div>
     </div>

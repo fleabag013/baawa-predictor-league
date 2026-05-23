@@ -208,9 +208,11 @@ export default function AdminPanel() {
     nav('/')
   }
 
-  const paid    = users.filter(u => u.paid)
-  const pending = users.filter(u => !u.paid)
-  const prize   = paid.length * 500
+  const paid         = users.filter(u => u.paid)
+  const pending      = users.filter(u => !u.paid)
+  const totalPrize   = paid.length * 500
+  const adminFee     = Math.floor(totalPrize * 0.1)
+  const distributable = totalPrize - adminFee
 
   // ── Shared styles ──
   const syncCard = {
@@ -243,7 +245,7 @@ export default function AdminPanel() {
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
           <div>
-            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--text-muted)' }}>WCPL 2026</p>
+            <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--text-muted)' }}>BPL 2026</p>
             <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--text)' }}>Admin Panel</h1>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -563,8 +565,12 @@ export default function AdminPanel() {
                 <div className="stat-label">Pending</div>
               </div>
               <div className="stat-card">
-                <div className="stat-value" style={{ color: 'var(--gold)' }}>₹{prize.toLocaleString('en-IN')}</div>
+                <div className="stat-value" style={{ color: 'var(--gold)' }}>₹{distributable.toLocaleString('en-IN')}</div>
                 <div className="stat-label">Prize Pool</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-value" style={{ color: 'var(--text-muted)', fontSize: 22 }}>₹{adminFee.toLocaleString('en-IN')}</div>
+                <div className="stat-label">Admin Fee (10%)</div>
               </div>
               <div className="stat-card">
                 <div className="stat-value" style={{ color: 'var(--accent)', fontSize: 28 }}>
@@ -575,24 +581,60 @@ export default function AdminPanel() {
             </div>
 
             <div className="card">
-              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 16 }}>Prize Breakdown</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 8 }}>Prize Breakdown</h3>
+
+              {/* Pool summary */}
+              <div style={{
+                background: 'var(--bg)', border: '1px solid var(--border)',
+                borderRadius: 8, padding: '10px 14px', marginBottom: 14,
+                display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13,
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Total Pool</span>
+                  <span style={{ fontWeight: 600 }}>₹{totalPrize.toLocaleString('en-IN')}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Admin Fee (10%)</span>
+                  <span style={{ color: 'var(--text-muted)' }}>–₹{adminFee.toLocaleString('en-IN')}</span>
+                </div>
+                <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ fontWeight: 700 }}>Distributable (90%)</span>
+                  <span style={{ color: 'var(--gold)', fontWeight: 700 }}>₹{distributable.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              {/* Per-place breakdown */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {[
-                  { label: '🥇 1st Place', pct: 50 },
-                  { label: '🥈 2nd Place', pct: 30 },
-                  { label: '🥉 3rd Place', pct: 20 },
+                  { label: '🥇 1st Place',     pct: 50 },
+                  { label: '🥈 2nd Place',     pct: 25 },
+                  { label: '🥉 3rd Place',     pct: 15 },
+                  { label: '🎭 Last Place',    pct: 10, mystery: true },
                 ].map(p => (
-                  <div key={p.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: 14 }}>{p.label}</span>
+                  <div key={p.label} style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    padding: '10px 14px', background: 'var(--bg)', borderRadius: 8,
+                    border: `1px solid ${p.mystery ? 'rgba(255,214,0,0.15)' : 'var(--border)'}`,
+                  }}>
+                    <div>
+                      <span style={{ fontSize: 14 }}>{p.label}</span>
+                      {p.mystery && (
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 6 }}>(Mystery Prize)</span>
+                      )}
+                    </div>
                     <div style={{ textAlign: 'right' }}>
-                      <span style={{ color: 'var(--gold)', fontWeight: 700 }}>₹{Math.floor(prize * p.pct / 100).toLocaleString('en-IN')}</span>
+                      <span style={{ color: p.mystery ? 'var(--text-muted)' : 'var(--gold)', fontWeight: 700 }}>
+                        ₹{Math.floor(distributable * p.pct / 100).toLocaleString('en-IN')}
+                      </span>
                       <span style={{ color: 'var(--text-muted)', fontSize: 12, marginLeft: 6 }}>({p.pct}%)</span>
                     </div>
                   </div>
                 ))}
               </div>
+
               <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 12, textAlign: 'center' }}>
-                Based on {paid.length} paid player{paid.length !== 1 ? 's' : ''} × ₹500
+                Based on {paid.length} paid player{paid.length !== 1 ? 's' : ''} × ₹500 — 10% admin fee applied
               </p>
             </div>
           </>

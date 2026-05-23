@@ -7,13 +7,35 @@ import {
   MATCHDAY_LABELS,
   MATCHDAY_ORDER,
   isFinished,
+  isLive,
 } from '../services/matches'
 import {
   STAGE_POINTS,
   BONUS_WINNER_PTS,
   BONUS_TOP_SCORER_PTS,
   getBonusPrediction,
+  isMatchLocked,
+  msToKickoff,
 } from '../services/predictions'
+
+// ── Countdown helper ───────────────────────────────────────────────────────────
+
+function formatCountdown(ms) {
+  if (ms <= 0) return null
+  const totalSec = Math.floor(ms / 1000)
+  const days  = Math.floor(totalSec / 86400)
+  const hrs   = Math.floor((totalSec % 86400) / 3600)
+  const mins  = Math.floor((totalSec % 3600) / 60)
+  const secs  = totalSec % 60
+  const urgent = ms < 60 * 60 * 1000
+
+  let text
+  if (days > 0)      text = `${days}d ${hrs}h`
+  else if (hrs > 0)  text = `${hrs}h ${mins}m`
+  else               text = `${mins}m ${secs}s`
+
+  return { text, urgent }
+}
 
 // ── Outcome helper ────────────────────────────────────────────────────────────
 
@@ -33,11 +55,17 @@ function outcomeLabel(h, a) {
 
 function PredRow({ match, prediction, userId }) {
   const finished = isFinished(match.status)
+  const live     = isLive(match.status)
+  const locked   = isMatchLocked(match.kickoff)
   const hasPred  = prediction !== undefined && prediction !== null
 
   const predHome = hasPred ? prediction.homeScore : null
   const predAway = hasPred ? prediction.awayScore : null
   const pts      = hasPred ? prediction.points    : null
+
+  // Countdown for upcoming matches (parent re-renders every second via `now` state)
+  const remainingMs = msToKickoff(match.kickoff)
+  const countdown   = (!finished && !live && remainingMs > 0) ? formatCountdown(remainingMs) : null
 
   const correctOutcome = finished && hasPred && predHome !== null && predAway !== null
     && match.homeScore !== null && match.awayScore !== null
@@ -74,11 +102,23 @@ function PredRow({ match, prediction, userId }) {
         </div>
       </div>
 
-      {/* Actual result */}
+      {/* Actual result / live status / countdown */}
       <div style={{ textAlign: 'center' }}>
         {finished && match.homeScore !== null ? (
           <span style={{ fontFamily: 'var(--font-heading)', fontSize: 16, color: 'var(--text)' }}>
             {match.homeScore}–{match.awayScore}
+          </span>
+        ) : live ? (
+          <span style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700, letterSpacing: '0.05em' }}>LIVE</span>
+        ) : locked ? (
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>🔒</span>
+        ) : countdown ? (
+          <span style={{
+            fontSize: 10,
+            color: countdown.urgent ? '#ff5555' : 'var(--text-muted)',
+            fontWeight: countdown.urgent ? 700 : 400,
+          }}>
+            {countdown.text}
           </span>
         ) : (
           <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>–</span>
@@ -134,6 +174,13 @@ export default function ViewPredictions() {
   const [selectedId,  setSelectedId]  = useState('')
   const [loadingBase, setLoadingBase] = useState(true)
   const [loadingPreds, setLoadingPreds] = useState(false)
+  const [now,          setNow]         = useState(Date.now())
+
+  // Tick every second to drive countdown timers
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
 
   // ── Load all users + all matches once ─────────────────────────────────────
   useEffect(() => {
@@ -176,13 +223,21 @@ export default function ViewPredictions() {
   const predByMatch = {}
   for (const p of predictions) predByMatch[p.matchId] = p
 
+  // When viewing another player, only show finished matches (hide upcoming picks)
+  const isViewingOwn = !selectedId || selectedId === user?.id
+
   // Build rounds in MATCHDAY_ORDER
   const roundsWithData = MATCHDAY_ORDER
     .map(md => ({
       md,
-      matches: matches.filter(m => m.matchday === md),
+      matches: matches
+        .filter(m => m.matchday === md)
+        .filter(m => isViewingOwn || isFinished(m.status)),
     }))
     .filter(r => r.matches.length > 0)
+
+  // True if any match is hidden from other-player view
+  const hasHiddenMatches = !isViewingOwn && matches.some(m => !isFinished(m.status))
 
   // Total points
   const totalMatchPts = predictions.reduce((sum, p) => sum + (p.points ?? 0), 0)
@@ -199,7 +254,7 @@ export default function ViewPredictions() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
           <div>
             <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 2 }}>
-              WCPL 2026
+              BPL 2026
             </p>
             <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--text)' }}>
               View Predictions
@@ -254,6 +309,22 @@ export default function ViewPredictions() {
 
         {selectedId && !loadingPreds && (
           <>
+            {/* Hidden-predictions notice for other players */}
+            {hasHiddenMatches && (
+              <div style={{
+                background: 'rgba(122,139,160,0.06)',
+                border: '1px solid var(--border)',
+                borderRadius: 10, padding: '10px 14px',
+                marginBottom: 16,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span>🔒</span>
+                <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                  Predictions for upcoming matches are hidden until kickoff
+                </span>
+              </div>
+            )}
+
             {/* Summary bar */}
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',

@@ -91,7 +91,7 @@ export default function Signup() {
         {/* Header */}
         <div className="text-center mb-24">
           <p style={{ fontFamily: 'var(--font-heading)', fontSize: 12, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 6 }}>
-            WCPL 2026
+            BPL 2026
           </p>
           <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 36, color: 'var(--text)' }}>
             Create Account

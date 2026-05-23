@@ -29,11 +29,14 @@ function formatCountdown(ms) {
   const hrs   = Math.floor((totalSec % 86400) / 3600)
   const mins  = Math.floor((totalSec % 3600) / 60)
   const secs  = totalSec % 60
+  const urgent = ms < 60 * 60 * 1000 // < 1 hour
 
-  if (days > 0)  return `${days}d ${hrs}h`
-  if (hrs > 0)   return `${hrs}h ${mins}m`
-  if (mins > 0)  return `${mins}m ${secs}s`
-  return `${secs}s`
+  let text
+  if (days > 0)      text = `${days} day${days !== 1 ? 's' : ''} ${hrs} hr${hrs !== 1 ? 's' : ''}`
+  else if (hrs > 0)  text = `${hrs}h ${mins}m`
+  else               text = `${mins}m ${secs}s`
+
+  return { text, urgent }
 }
 
 // ── Single prediction card ─────────────────────────────────────────────────────
@@ -465,14 +468,19 @@ export default function Predictions() {
             return (
               <div key={match.id}>
                 {/* Countdown strip above card */}
-                {countdown && remaining > 0 && !isMatchLocked(match.kickoff) && (
-                  <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, textAlign: 'center' }}>
-                    Kickoff in {countdown}
+                {countdown && !isMatchLocked(match.kickoff) && (
+                  <p style={{
+                    fontSize: 11, marginBottom: 4, textAlign: 'center',
+                    color: countdown.urgent ? '#ff5555' : 'var(--text-muted)',
+                    fontWeight: countdown.urgent ? 700 : 400,
+                    animation: countdown.urgent ? 'countdownPulse 1.4s ease-in-out infinite' : 'none',
+                  }}>
+                    {countdown.urgent && '⚠️ '}Kickoff in {countdown.text}
                   </p>
                 )}
                 {isMatchLocked(match.kickoff) && !isFinished(match.status) && !isLive(match.status) && (
                   <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, textAlign: 'center' }}>
-                    🔒 Locked · match starting soon
+                    🔒 Predictions closed
                   </p>
                 )}
 
@@ -498,6 +506,10 @@ export default function Predictions() {
           0%, 100% { opacity: 1; transform: scale(1); }
           50%       { opacity: 0.5; transform: scale(0.8); }
         }
+        @keyframes countdownPulse {
+          0%, 100% { opacity: 1; }
+          50%       { opacity: 0.55; }
+        }
         input[type=number]::-webkit-inner-spin-button,
         input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       `}</style>
@@ -512,7 +524,7 @@ function Header({ nav, label }) {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
       <div>
         <p style={{ fontFamily: 'var(--font-heading)', fontSize: 11, letterSpacing: '0.25em', color: 'var(--accent)', marginBottom: 2 }}>
-          WCPL 2026
+          BPL 2026
         </p>
         <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--text)' }}>
           Predictions

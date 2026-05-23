@@ -39,8 +39,8 @@ export default function Landing() {
           color: 'var(--text)',
           marginBottom: 8,
         }}>
-          World Cup<br />
-          <span style={{ color: 'var(--gold)' }}>Predictors</span><br />
+          Bawa<br />
+          <span style={{ color: 'var(--gold)' }}>Predictor</span><br />
           League
         </h1>
 
