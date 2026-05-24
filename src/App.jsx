@@ -17,6 +17,7 @@ import AdminLogin from './pages/admin/AdminLogin'
 import AdminPanel from './pages/admin/AdminPanel'
 import PointsHistory from './pages/PointsHistory'
 import PicksLeft from './pages/PicksLeft'
+import PlayerProfile from './pages/PlayerProfile'
 
 export default function App() {
   return (
@@ -44,10 +45,11 @@ export default function App() {
             <RequireAuth><Dashboard /></RequireAuth>
           } />
 
-          {/* Matches, Leaderboard, Rules — public, no auth required */}
-          <Route path="/matches"     element={<Matches />} />
-          <Route path="/leaderboard" element={<Leaderboard />} />
-          <Route path="/rules"       element={<Rules />} />
+          {/* Matches, Leaderboard, Rules, Player profiles — public, no auth required */}
+          <Route path="/matches"          element={<Matches />} />
+          <Route path="/leaderboard"      element={<Leaderboard />} />
+          <Route path="/rules"            element={<Rules />} />
+          <Route path="/player/:userId"   element={<PlayerProfile />} />
 
           {/* Authenticated + paid — prediction features */}
           <Route path="/predictions" element={

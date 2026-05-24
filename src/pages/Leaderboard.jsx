@@ -280,6 +280,7 @@ export default function Leaderboard() {
                 return (
                   <div
                     key={row.userId}
+                    onClick={() => nav(`/player/${row.userId}`, { state: { rank: row.rank, totalPts: row.totalPts } })}
                     style={{
                       display: 'grid',
                       gridTemplateColumns: '44px 1fr 52px 52px 68px',
@@ -287,6 +288,7 @@ export default function Leaderboard() {
                       alignItems: 'center',
                       padding: '13px 14px',
                       borderRadius: 12,
+                      cursor: 'pointer',
                       background: isMe
                         ? 'rgba(56,189,248,0.07)'
                         : row.rank <= 3 ? 'rgba(56,189,248,0.04)' : 'var(--card)',
@@ -295,7 +297,10 @@ export default function Leaderboard() {
                         row.rank === 1 ? 'rgba(251,146,60,0.30)' :
                         'var(--border)'
                       }`,
+                      transition: 'background 0.15s, border-color 0.15s',
                     }}
+                    onMouseEnter={e => { e.currentTarget.style.background = isMe ? 'rgba(56,189,248,0.12)' : 'var(--card-hover)' }}
+                    onMouseLeave={e => { e.currentTarget.style.background = isMe ? 'rgba(56,189,248,0.07)' : row.rank <= 3 ? 'rgba(56,189,248,0.04)' : 'var(--card)' }}
                   >
                     {/* Position */}
                     <div style={{
