@@ -10,7 +10,7 @@
 // World Cup competition code: WC, season: 2026
 
 // Dev → Vite proxy  |  Prod → Vercel serverless function
-const BASE_URL = import.meta.env.DEV ? '/football-api' : '/api/football'
+const BASE_URL = import.meta.env.DEV ? '/football-api' : '/api'
 
 async function apiFetch(endpoint) {
   // In dev, warn early if the key wasn't set in .env
