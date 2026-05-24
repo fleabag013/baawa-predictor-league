@@ -1,23 +1,28 @@
 // ── football-data.org client ──────────────────────────────────────────────────
-// All requests go through the Vite dev-server proxy at /football-api,
-// which forwards them to https://api.football-data.org/v4 and injects the
-// X-Auth-Token header server-side.  The key never reaches the browser bundle.
+// In dev:  requests go through the Vite dev-server proxy at /football-api,
+//          which forwards to https://api.football-data.org/v4 and injects
+//          the X-Auth-Token header server-side.
+// In prod: requests go through the Vercel serverless function at /api/football,
+//          which also injects X-Auth-Token server-side from process.env.
+// The key never reaches the browser bundle in either environment.
 //
 // Used ONLY from the admin panel — never called on regular page loads.
 // World Cup competition code: WC, season: 2026
 
-// Requests to /football-api are proxied by Vite → api.football-data.org/v4
-const BASE_URL = '/football-api'
+// Dev → Vite proxy  |  Prod → Vercel serverless function
+const BASE_URL = import.meta.env.DEV ? '/football-api' : '/api/football'
 
 async function apiFetch(endpoint) {
-  // Warn early if the key wasn't set in .env (proxy would send an empty header)
-  if (!import.meta.env.VITE_FOOTBALL_API_KEY ||
-       import.meta.env.VITE_FOOTBALL_API_KEY === 'your_football_data_org_key') {
+  // In dev, warn early if the key wasn't set in .env
+  if (import.meta.env.DEV && (
+    !import.meta.env.VITE_FOOTBALL_API_KEY ||
+    import.meta.env.VITE_FOOTBALL_API_KEY === 'your_football_data_org_key'
+  )) {
     throw new Error('VITE_FOOTBALL_API_KEY is not set in .env — restart Vite after adding it.')
   }
 
   const res = await fetch(`${BASE_URL}${endpoint}`)
-  // Auth header is added by the Vite proxy, not here.
+  // Auth header is added by the proxy (Vite in dev, Vercel function in prod).
 
   if (!res.ok) {
     let msg = `football-data.org HTTP ${res.status}`
