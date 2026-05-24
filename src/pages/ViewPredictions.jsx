@@ -8,6 +8,7 @@ import {
   MATCHDAY_ORDER,
   isFinished,
   isLive,
+  filterMatchesByMode,
 } from '../services/matches'
 import {
   STAGE_POINTS,
@@ -191,7 +192,7 @@ export default function ViewPredictions() {
         getDocs(query(collection(db, 'matches'), orderBy('kickoff', 'asc'))),
       ])
       setUsers(uSnap.docs.map(d => ({ id: d.id, ...d.data() })))
-      setMatches(mSnap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setMatches(filterMatchesByMode(mSnap.docs.map(d => ({ id: d.id, ...d.data() }))))
       setLoadingBase(false)
     }
     load()

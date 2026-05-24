@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
+import { filterMatchesByMode } from '../services/matches'
 
 // ── Medal helpers ─────────────────────────────────────────────────────────────
 
@@ -103,7 +104,9 @@ export default function Leaderboard() {
     getDocs(collection(db, 'matches'))
       .then(snap => {
         const m = {}
-        for (const d of snap.docs) m[d.id] = d.data()
+        for (const d of filterMatchesByMode(snap.docs.map(d => ({ id: d.id, ...d.data() })))) {
+          m[d.id] = d
+        }
         matchRef.current = m
         recalculate()
       })

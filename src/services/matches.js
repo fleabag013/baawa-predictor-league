@@ -6,12 +6,29 @@ import {
 import { db } from '../firebase'
 import { fetchFixtures, fetchResult, fetchTodayPLMatches } from './footballApi'
 
+// ── Testing mode ──────────────────────────────────────────────────────────────
+// true  → only show matches where isTest === true  (hides World Cup data)
+// false → only show real matches (hides test data)
+// ⚠️  Set to false before deployment.
+export const TESTING_MODE = true
+
+/**
+ * Filters a matches array to only the set appropriate for the current mode.
+ * TESTING_MODE=true  → isTest matches only
+ * TESTING_MODE=false → non-test (WC) matches only
+ */
+export function filterMatchesByMode(matches) {
+  return TESTING_MODE
+    ? matches.filter(m => m.isTest === true)
+    : matches.filter(m => !m.isTest)
+}
+
 // ── Firestore subscription ────────────────────────────────────────────────────
 
 export function subscribeToMatches(callback) {
   const q = query(collection(db, 'matches'), orderBy('kickoff', 'asc'))
   return onSnapshot(q, snap => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    callback(filterMatchesByMode(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
   })
 }
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { collection, getDocs, query, where, getDoc, doc, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
-import { getActiveMatchday, MATCHDAY_LABELS } from '../services/matches'
+import { getActiveMatchday, MATCHDAY_LABELS, filterMatchesByMode } from '../services/matches'
 import { isBonusLocked } from '../services/predictions'
 import Logo from '../components/Logo'
 
@@ -78,7 +78,7 @@ export default function Dashboard() {
         const bonusPts = bonus ? (bonus.winnerPoints ?? 0) + (bonus.topScorerPoints ?? 0) : 0
 
         // Active round + remaining predictions
-        const allMatches  = matchSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+        const allMatches  = filterMatchesByMode(matchSnap.docs.map(d => ({ id: d.id, ...d.data() })))
         const active      = getActiveMatchday(allMatches)
         const predMatchIds = new Set(preds.map(p => p.matchId))
 

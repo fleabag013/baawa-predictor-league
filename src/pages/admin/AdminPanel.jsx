@@ -5,7 +5,7 @@ import { db } from '../../firebase'
 import { useAuth } from '../../contexts/AuthContext'
 import PinInput from '../../components/PinInput'
 import Logo from '../../components/Logo'
-import { syncFixtures, syncResults, syncTestMatches, removeTestMatches } from '../../services/matches'
+import { syncFixtures, syncResults, syncTestMatches, removeTestMatches, TESTING_MODE } from '../../services/matches'
 import { calculateAllScores, calculateBonusScores, countPredictions } from '../../services/predictions'
 import { syncSquads } from '../../services/squads'
 
@@ -295,6 +295,30 @@ export default function AdminPanel() {
             </button>
           </div>
         </div>
+
+        {/* ── Testing mode warning ── */}
+        {TESTING_MODE && (
+          <div style={{
+            background: 'rgba(255,23,68,0.07)',
+            border: '1px solid rgba(255,23,68,0.35)',
+            borderRadius: 10, padding: '12px 16px', marginBottom: 20,
+            display: 'flex', alignItems: 'center', gap: 10,
+          }}>
+            <span style={{ fontSize: 18 }}>⚠️</span>
+            <div>
+              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--red)', marginBottom: 2 }}>
+                TESTING MODE ON — World Cup matches hidden
+              </p>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                Only <code style={{ color: 'var(--red)', fontSize: 11 }}>isTest: true</code> matches
+                are visible to players. Set{' '}
+                <code style={{ color: 'var(--red)', fontSize: 11 }}>TESTING_MODE = false</code>{' '}
+                in <code style={{ fontSize: 11, color: 'var(--text-muted)' }}>src/services/matches.js</code>{' '}
+                before deployment.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* ── Tabs ── */}
         <div className="tabs">
