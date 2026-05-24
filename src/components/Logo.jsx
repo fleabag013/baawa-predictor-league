@@ -7,11 +7,11 @@
  */
 export default function Logo({ variant = 'small', height = 80, style, className }) {
   if (variant === 'icon') {
-    // Just the "b." — square-ish, for favicon / small icon contexts
-    const w = height * 0.85
+    // Just the "b." — compact navbar/icon use
+    const w = height * 0.72
     return (
       <svg
-        viewBox="0 0 68 80"
+        viewBox="0 0 52 72"
         height={height}
         width={w}
         style={style}
@@ -21,15 +21,15 @@ export default function Logo({ variant = 'small', height = 80, style, className 
         xmlns="http://www.w3.org/2000/svg"
       >
         <text
-          x="10"
-          y="62"
-          fontFamily="'Instrument Serif', Georgia, 'Times New Roman', serif"
+          x="2"
+          y="56"
+          fontFamily="'Barlow Condensed', 'Impact', system-ui, sans-serif"
+          fontWeight="800"
           fontStyle="italic"
-          fontSize="64"
-          letterSpacing="-1"
+          fontSize="60"
+          letterSpacing="-2"
         >
-          <tspan fill="#F1E9D8">b</tspan>
-          <tspan fill="#C47A3A">.</tspan>
+          <tspan fill="#E8EEF4">b</tspan><tspan fill="#38BDF8">.</tspan>
         </text>
       </svg>
     )
@@ -51,13 +51,13 @@ export default function Logo({ variant = 'small', height = 80, style, className 
           x="120"
           y="54"
           textAnchor="middle"
-          fontFamily="'Instrument Serif', Georgia, 'Times New Roman', serif"
+          fontFamily="'Barlow Condensed', 'Impact', system-ui, sans-serif"
+          fontWeight="800"
           fontStyle="italic"
           fontSize="56"
           letterSpacing="-1.2"
         >
-          <tspan fill="#F1E9D8">baawa</tspan>
-          <tspan fill="#C47A3A">.</tspan>
+          <tspan fill="#E8EEF4">baawa</tspan><tspan fill="#38BDF8">.</tspan>
         </text>
       </svg>
     )
@@ -79,54 +79,55 @@ export default function Logo({ variant = 'small', height = 80, style, className 
         x="160"
         y="70"
         textAnchor="middle"
-        fontFamily="'Instrument Serif', Georgia, 'Times New Roman', serif"
+        fontFamily="'Barlow Condensed', 'Impact', system-ui, sans-serif"
+        fontWeight="800"
         fontStyle="italic"
         fontSize="68"
         letterSpacing="-1.4"
       >
-        <tspan fill="#F1E9D8">baawa</tspan>
-        <tspan fill="#C47A3A">.</tspan>
+        <tspan fill="#E8EEF4">baawa</tspan><tspan fill="#38BDF8">.</tspan>
       </text>
 
       {/* Left rule */}
-      <line x1="12" y1="85" x2="102" y2="85" stroke="#F1E9D8" strokeWidth="0.65" opacity="0.35" />
+      <line x1="12" y1="85" x2="102" y2="85" stroke="#E8EEF4" strokeWidth="0.65" opacity="0.25" />
 
-      {/* Mountain ridge — distant (sage, low opacity) */}
+      {/* Mountain ridge — distant (mist) */}
       <polyline
         points="104,85 112,76 120,82 130,70 140,78 150,72 160,80"
         fill="none"
-        stroke="#8AA088"
+        stroke="#6B87A4"
         strokeWidth="0.9"
         strokeLinejoin="round"
-        opacity="0.35"
+        opacity="0.4"
       />
 
-      {/* Mountain ridge — foreground (cream) */}
+      {/* Mountain ridge — foreground (snow) */}
       <polyline
         points="108,85 118,78 126,83 136,73 146,80 156,75 166,83 176,77 184,85"
         fill="none"
-        stroke="#F1E9D8"
+        stroke="#E8EEF4"
         strokeWidth="0.9"
         strokeLinejoin="round"
-        opacity="0.55"
+        opacity="0.5"
       />
 
-      {/* Clay sun dot — summit marker */}
-      <circle cx="136" cy="73" r="2.8" fill="#C47A3A" />
+      {/* Glacier dot — summit marker */}
+      <circle cx="136" cy="73" r="2.8" fill="#38BDF8" />
 
       {/* Right rule */}
-      <line x1="188" y1="85" x2="308" y2="85" stroke="#F1E9D8" strokeWidth="0.65" opacity="0.35" />
+      <line x1="188" y1="85" x2="308" y2="85" stroke="#E8EEF4" strokeWidth="0.65" opacity="0.25" />
 
       {/* Subtitle */}
       <text
         x="160"
         y="110"
         textAnchor="middle"
-        fontFamily="'Geist', 'DM Sans', system-ui, sans-serif"
+        fontFamily="'Barlow Condensed', 'Geist', system-ui, sans-serif"
+        fontWeight="600"
         fontSize="9"
         letterSpacing="4.5"
-        fill="#F1E9D8"
-        opacity="0.45"
+        fill="#E8EEF4"
+        opacity="0.4"
       >
         PREDICTOR LEAGUE
       </text>

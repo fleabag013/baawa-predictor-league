@@ -127,9 +127,10 @@ export default function Dashboard() {
 
         {/* Top bar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Logo variant="small" height={36} />
-            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 26, color: 'var(--text)', lineHeight: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Logo variant="icon" height={46} style={{ display: 'block' }} />
+            <div style={{ width: 1, height: 28, background: 'var(--border)', margin: '0 4px' }} />
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, fontWeight: 700, color: 'var(--text)', lineHeight: 1, letterSpacing: '0.01em' }}>
               Dashboard
             </h1>
           </div>
@@ -144,7 +145,7 @@ export default function Dashboard() {
           <div style={{
             position: 'absolute', top: -40, right: -40,
             width: 180, height: 180,
-            background: 'radial-gradient(circle, rgba(196,122,58,0.12) 0%, transparent 70%)',
+            background: 'radial-gradient(circle, rgba(56,189,248,0.10) 0%, transparent 70%)',
             pointerEvents: 'none',
           }} />
           <div style={{ position: 'relative' }}>

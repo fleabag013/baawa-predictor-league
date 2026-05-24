@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { collection, getDocs, doc, updateDoc, orderBy, query, getDoc } from 'firebase/firestore'
+import { collection, getDocs, doc, updateDoc, deleteDoc, orderBy, query, getDoc } from 'firebase/firestore'
 import { db } from '../../firebase'
 import { useAuth } from '../../contexts/AuthContext'
 import PinInput from '../../components/PinInput'
@@ -25,6 +25,11 @@ export default function AdminPanel() {
   const [newPin, setNewPin]             = useState('')
   const [resetLoading, setResetLoading] = useState(false)
   const [resetMsg, setResetMsg]         = useState('')
+
+  // ── Remove player modal state ──
+  const [removeModal, setRemoveModal]   = useState(null) // user object
+  const [removing, setRemoving]         = useState(false)
+  const [removeMsg, setRemoveMsg]       = useState('')
 
   // ── Fixtures sync state ──
   const [syncing, setSyncing]           = useState(false)
@@ -222,6 +227,20 @@ export default function AdminPanel() {
     }
   }
 
+  async function removePlayer() {
+    if (!removeModal) return
+    setRemoving(true)
+    setRemoveMsg('')
+    try {
+      await deleteDoc(doc(db, 'users', removeModal.id))
+      setUsers(prev => prev.filter(u => u.id !== removeModal.id))
+      setRemoveModal(null)
+    } catch {
+      setRemoveMsg('Failed to remove player.')
+      setRemoving(false)
+    }
+  }
+
   async function resetPin() {
     if (newPin.length < 6) return setResetMsg('Enter all 6 digits.')
     setResetLoading(true)
@@ -282,9 +301,10 @@ export default function AdminPanel() {
 
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <Logo variant="small" height={36} />
-            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, color: 'var(--text)', lineHeight: 1 }}>Admin Panel</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Logo variant="icon" height={46} style={{ display: 'block' }} />
+            <div style={{ width: 1, height: 28, background: 'var(--border)', margin: '0 4px' }} />
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, fontWeight: 700, color: 'var(--text)', lineHeight: 1 }}>Admin Panel</h1>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-secondary" style={{ width: 'auto', padding: '8px 14px', fontSize: 13 }} onClick={fetchUsers}>
@@ -384,6 +404,13 @@ export default function AdminPanel() {
                               onClick={() => { setResetModal(u); setNewPin(''); setResetMsg('') }}
                             >
                               Reset PIN
+                            </button>
+                            <button
+                              className="btn btn-danger"
+                              style={{ width: 'auto', padding: '6px 14px', fontSize: 12 }}
+                              onClick={() => { setRemoveModal(u); setRemoveMsg('') }}
+                            >
+                              Remove
                             </button>
                           </div>
                         </td>
@@ -790,6 +817,44 @@ export default function AdminPanel() {
               </button>
               <button className="btn btn-primary" onClick={resetPin} disabled={resetLoading}>
                 {resetLoading ? <span className="spinner" /> : 'Save PIN'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Remove player confirmation modal ── */}
+      {removeModal && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setRemoveModal(null); setRemoveMsg('') } }}>
+          <div className="modal fade-in">
+            <p style={{ fontSize: 32, marginBottom: 12, textAlign: 'center' }}>🗑️</p>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 26, marginBottom: 8, textAlign: 'center' }}>
+              Remove Player
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 6, textAlign: 'center' }}>
+              Remove <span style={{ color: 'var(--red)', fontWeight: 700 }}>{removeModal.username}</span> from the league?
+            </p>
+            <p style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 24, textAlign: 'center', lineHeight: 1.5 }}>
+              This deletes their account. Their predictions will remain in the database but won't appear on the leaderboard.
+            </p>
+            {removeMsg && (
+              <p className="error-msg mb-16">{removeMsg}</p>
+            )}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                className="btn btn-secondary"
+                onClick={() => { setRemoveModal(null); setRemoveMsg('') }}
+                disabled={removing}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={removePlayer}
+                disabled={removing}
+                style={{ flex: 1 }}
+              >
+                {removing ? <span className="spinner" /> : `Remove ${removeModal.username}`}
               </button>
             </div>
           </div>
