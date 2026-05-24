@@ -280,7 +280,7 @@ export default function Leaderboard() {
                 return (
                   <div
                     key={row.userId}
-                    onClick={() => nav(`/player/${row.userId}`, { state: { rank: row.rank, totalPts: row.totalPts } })}
+                    onClick={() => nav(`/player/${row.userId}`, { state: { rank: row.rank, totalPts: row.totalPts, username: row.username, tagline: row.tagline ?? null } })}
                     style={{
                       display: 'grid',
                       gridTemplateColumns: '44px 1fr 52px 52px 68px',

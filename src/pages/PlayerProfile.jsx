@@ -34,9 +34,11 @@ export default function PlayerProfile() {
   const [loading,      setLoading]      = useState(true)
   const [notFound,     setNotFound]     = useState(false)
 
-  // Rank / pts can be passed from Leaderboard via router state for instant display
-  const passedRank = location.state?.rank
-  const passedPts  = location.state?.totalPts
+  // Rank / pts / identity can be passed from Leaderboard via router state for instant display
+  const passedRank     = location.state?.rank     ?? null
+  const passedPts      = location.state?.totalPts ?? null
+  const passedUsername = location.state?.username ?? null
+  const passedTagline  = location.state?.tagline  ?? undefined // undefined = "not passed" vs null = "no tagline"
 
   useEffect(() => {
     async function load() {
@@ -97,20 +99,16 @@ export default function PlayerProfile() {
     .map(md => ({ md, matches: visibleMatches.filter(m => m.matchday === md) }))
     .filter(r => r.matches.length > 0)
 
-  const rankLabel = passedRank ? (MEDAL[passedRank] ?? `#${passedRank}`) : '—'
-  const rankColor = passedRank && passedRank <= 3 ? 'var(--gold)' : 'var(--text)'
+  const rankLabel = passedRank ? (MEDAL[passedRank] ?? `#${passedRank}`) : null
+  const rankColor = passedRank && passedRank <= 3 ? 'var(--gold)' : 'var(--text-muted)'
 
-  // ── Loading / not-found states ────────────────────────────────────────────
+  // Use Firestore data once loaded, fall back to leaderboard state for instant render
+  const displayUsername = profileUser?.username ?? passedUsername
+  const displayTagline  = profileUser ? (profileUser.tagline ?? null) : passedTagline
 
-  if (loading) {
-    return (
-      <div className="page">
-        <span className="spinner" />
-      </div>
-    )
-  }
+  // ── Not-found state ───────────────────────────────────────────────────────
 
-  if (notFound) {
+  if (!loading && notFound) {
     return (
       <div className="page">
         <div style={{ textAlign: 'center' }}>
@@ -120,6 +118,15 @@ export default function PlayerProfile() {
             ← Leaderboard
           </button>
         </div>
+      </div>
+    )
+  }
+
+  // ── No state passed and still loading: show spinner ───────────────────────
+  if (loading && !displayUsername) {
+    return (
+      <div className="page">
+        <span className="spinner" />
       </div>
     )
   }
@@ -152,7 +159,7 @@ export default function PlayerProfile() {
           background: 'var(--card)',
           border: '1px solid var(--border)',
           borderRadius: 20,
-          padding: '28px 24px 22px',
+          padding: '28px 24px 24px',
           marginBottom: 12,
           position: 'relative',
           overflow: 'hidden',
@@ -165,16 +172,31 @@ export default function PlayerProfile() {
             pointerEvents: 'none',
           }} />
 
-          {/* Rank pill */}
-          {passedRank && (
-            <div style={{ marginBottom: 10 }}>
+          {/* Rank badge — absolute top-right */}
+          {rankLabel && (
+            <div style={{
+              position: 'absolute',
+              top: 20, right: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 2,
+            }}>
               <span style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: passedRank <= 3 ? 28 : 20,
+                fontFamily: passedRank <= 3 ? 'var(--font-body)' : 'var(--font-mono)',
+                fontSize: passedRank <= 3 ? 34 : 26,
                 color: rankColor,
                 lineHeight: 1,
               }}>
                 {rankLabel}
+              </span>
+              <span style={{
+                fontSize: 9,
+                color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.1em',
+              }}>
+                rank
               </span>
             </div>
           )}
@@ -186,40 +208,47 @@ export default function PlayerProfile() {
             fontSize: 42,
             color: 'var(--accent)',
             lineHeight: 1,
-            marginBottom: 8,
+            marginBottom: 16,
+            paddingRight: rankLabel ? 72 : 0,
           }}>
-            {profileUser.username}
+            {displayUsername}
           </h1>
 
           {/* Battle cry */}
-          {profileUser.tagline ? (
-            <p style={{
-              fontFamily: 'var(--font-heading)',
-              fontStyle: 'italic',
-              fontSize: 18,
-              color: 'var(--bone)',
-              lineHeight: 1.4,
-              marginBottom: 4,
+          {displayTagline ? (
+            <div style={{
+              borderLeft: '3px solid var(--glacier)',
+              paddingLeft: 14,
             }}>
-              "{profileUser.tagline}"
-            </p>
-          ) : (
+              <p style={{
+                fontFamily: 'var(--font-heading)',
+                fontStyle: 'italic',
+                fontWeight: 600,
+                fontSize: 19,
+                color: 'var(--snow)',
+                lineHeight: 1.4,
+              }}>
+                "{displayTagline}"
+              </p>
+            </div>
+          ) : displayTagline === null ? (
             <p style={{
               fontSize: 13,
               color: 'var(--text-muted)',
               fontStyle: 'italic',
-              marginBottom: 4,
+              borderLeft: '2px solid var(--border)',
+              paddingLeft: 12,
             }}>
               No battle cry yet
             </p>
-          )}
+          ) : null /* still loading tagline */ }
         </div>
 
         {/* ── Stats grid ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 24 }}>
           {[
-            { label: 'Points',   value: totalPts,        color: 'var(--gold)',  mono: true },
-            { label: 'Rank',     value: rankLabel,        color: rankColor,      mono: false },
+            { label: 'Points',   value: loading ? '…' : totalPts,       color: 'var(--gold)',    mono: true  },
+            { label: 'Rank',     value: rankLabel ?? '—',                color: rankColor,        mono: false },
             { label: '✓ Correct', value: correctOutcomes || '–', color: 'var(--accent)', mono: true },
             { label: '🎯 Exact',  value: exactScores || '–',     color: 'var(--accent)', mono: true },
           ].map(s => (
@@ -461,8 +490,15 @@ export default function PlayerProfile() {
           )
         })}
 
+        {/* Predictions loading */}
+        {loading && (
+          <div style={{ textAlign: 'center', padding: '32px 0' }}>
+            <span className="spinner" />
+          </div>
+        )}
+
         {/* Empty state */}
-        {roundsWithData.length === 0 && (
+        {!loading && roundsWithData.length === 0 && (
           <div style={{
             textAlign: 'center', padding: '40px 24px',
             background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)',
