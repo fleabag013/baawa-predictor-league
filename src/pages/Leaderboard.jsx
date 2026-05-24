@@ -12,9 +12,9 @@ const MEDAL = { 1: '🥇', 2: '🥈', 3: '🥉' }
 // ── Prize distribution ────────────────────────────────────────────────────────
 
 const PRIZES = [
-  { label: '🥇 1st', pct: 50, color: '#D4934A' },
-  { label: '🥈 2nd', pct: 25, color: '#c0c7d0' },
-  { label: '🥉 3rd', pct: 15, color: '#cd7f32' },
+  { label: '🥇 1st', pct: 50, color: '#FB923C' },
+  { label: '🥈 2nd', pct: 25, color: '#94B8D4' },
+  { label: '🥉 3rd', pct: 15, color: '#7FA8C4' },
   { label: '🎭 ???', pct: 10, color: 'var(--text-muted)', mystery: true },
 ]
 
@@ -176,8 +176,8 @@ export default function Leaderboard() {
         {/* ── Prize pool banner ── */}
         {!loading && paidCount > 0 && (
           <div style={{
-            background: 'linear-gradient(135deg, rgba(212,147,74,0.08) 0%, rgba(196,122,58,0.05) 100%)',
-            border: '1px solid rgba(212,147,74,0.22)',
+            background: 'linear-gradient(135deg, rgba(56,189,248,0.07) 0%, rgba(14,165,233,0.04) 100%)',
+            border: '1px solid rgba(56,189,248,0.20)',
             borderRadius: 16,
             padding: '20px 24px',
             marginBottom: 24,
@@ -288,11 +288,11 @@ export default function Leaderboard() {
                       padding: '13px 14px',
                       borderRadius: 12,
                       background: isMe
-                        ? 'rgba(196,122,58,0.07)'
-                        : row.rank <= 3 ? 'rgba(212,147,74,0.04)' : 'var(--card)',
+                        ? 'rgba(56,189,248,0.07)'
+                        : row.rank <= 3 ? 'rgba(56,189,248,0.04)' : 'var(--card)',
                       border: `1px solid ${
-                        isMe ? 'rgba(196,122,58,0.35)' :
-                        row.rank === 1 ? 'rgba(212,147,74,0.25)' :
+                        isMe ? 'rgba(56,189,248,0.35)' :
+                        row.rank === 1 ? 'rgba(251,146,60,0.30)' :
                         'var(--border)'
                       }`,
                     }}

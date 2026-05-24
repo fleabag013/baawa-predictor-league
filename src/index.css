@@ -5,34 +5,50 @@
 }
 
 :root {
-  /* ── Baawa brand palette ──────────────────────────── */
-  --ink:         #1D2620;   /* Primary background */
-  --forest:      #2A3A2E;   /* Card surface */
-  --forest-edge: #3D5040;   /* Border / step-dot / divider above forest */
-  --forest-deep: #232E25;   /* Darker inset surface (input bg) */
-  --cream:       #F1E9D8;   /* Primary text */
-  --paper:       #EDE3CE;   /* Slightly warmer cream (alt) */
-  --bone:        #E8DEC7;   /* Muted cream (alt) — bio text */
-  --clay:        #C47A3A;   /* The one accent — ball, dot, CTA */
-  --clay-dim:    #A86230;   /* Darker clay for hover/dim */
-  --clay-bg:     rgba(196,122,58,0.08); /* Subtle clay tint */
-  --ochre:       #D4934A;   /* Warmer alt — prize amounts, gold */
-  --sage:        #8AA088;   /* Muted / secondary text */
+  /* ── Mountain Dark palette ────────────────────────── */
+  --summit:      #0D1117;   /* Primary bg — mountain night sky */
+  --stone:       #141C2B;   /* Card surface — dark slate rock */
+  --stone-mid:   #1B2538;   /* Mid surface — rocky ledge */
+  --stone-edge:  #263348;   /* Border — rock face seam */
+  --stone-deep:  #0A0F1A;   /* Deep inset — canyon shadow */
+  --snow:        #E8EEF4;   /* Primary text — crisp snow */
+  --frost:       #C2D0E0;   /* Alt text — icy surface */
+  --bone:        #A8BAD0;   /* Tagline / italic text — pale ice */
+  --mist:        #6B87A4;   /* Muted text — mountain mist */
+  --glacier:     #38BDF8;   /* Primary accent — glacier ice */
+  --glacier-dim: #0EA5E9;   /* Hover — deeper glacier */
+  --glacier-bg:  rgba(56,189,248,0.08);  /* Subtle glacier tint */
+  --ember:       #FB923C;   /* Score / prize — alpine sunset */
+  --ember-dim:   #EA7020;   /* Deeper ember */
+  --ember-bg:    rgba(251,146,60,0.10);
+  --pine:        #22C55E;   /* Paid / success — alpine pine */
 
   /* ── Legacy aliases (keep existing JSX working) ──── */
-  --bg:         var(--ink);
-  --card:       var(--forest);
-  --card-hover: #334838;
-  --accent:     var(--clay);
-  --accent-dim: var(--clay-dim);
-  --gold:       var(--ochre);
-  --red:        #ff1744;
-  --text:       var(--cream);
-  --text-muted: var(--sage);
-  --border:     var(--forest-edge);
+  --ink:        var(--summit);
+  --forest:     var(--stone);
+  --forest-edge:var(--stone-edge);
+  --forest-deep:var(--stone-deep);
+  --cream:      var(--snow);
+  --paper:      var(--frost);
+  --clay:       var(--glacier);
+  --clay-dim:   var(--glacier-dim);
+  --clay-bg:    var(--glacier-bg);
+  --ochre:      var(--ember);
+  --sage:       var(--mist);
+
+  --bg:         var(--summit);
+  --card:       var(--stone);
+  --card-hover: #1E2C40;
+  --accent:     var(--glacier);
+  --accent-dim: var(--glacier-dim);
+  --gold:       var(--ember);
+  --red:        #F43F5E;
+  --text:       var(--snow);
+  --text-muted: var(--mist);
+  --border:     var(--stone-edge);
 
   /* ── Fonts ────────────────────────────────────────── */
-  --font-heading: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-heading: 'Barlow Condensed', 'Impact', system-ui, sans-serif;
   --font-body:    'Geist', 'DM Sans', system-ui, sans-serif;
   --font-mono:    'JetBrains Mono', 'Courier New', monospace;
 }
@@ -114,7 +130,7 @@ h1, h2, h3 {
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-dim);
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(196, 122, 58, 0.4);
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
 }
 
 .btn-secondary {
@@ -141,9 +157,9 @@ h1, h2, h3 {
   color: #fff;
 }
 .btn-gold:hover:not(:disabled) {
-  background: #c8843e;
+  background: var(--ember-dim);
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(212, 147, 74, 0.4);
+  box-shadow: 0 6px 20px rgba(251, 146, 60, 0.4);
 }
 
 .btn-danger {
@@ -217,12 +233,12 @@ h1, h2, h3 {
 
 .pin-box:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(196, 122, 58, 0.18);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
 .pin-box.filled {
   border-color: var(--accent);
-  background: rgba(196, 122, 58, 0.06);
+  background: rgba(56, 189, 248, 0.06);
 }
 
 /* ── Error / info messages ── */
@@ -285,15 +301,15 @@ h1, h2, h3 {
 }
 
 .badge-paid {
-  background: rgba(196, 122, 58, 0.15);
+  background: rgba(56, 189, 248, 0.12);
   color: var(--accent);
-  border: 1px solid rgba(196, 122, 58, 0.3);
+  border: 1px solid rgba(56, 189, 248, 0.28);
 }
 
 .badge-pending {
-  background: rgba(212, 147, 74, 0.12);
+  background: rgba(251, 146, 60, 0.12);
   color: var(--gold);
-  border: 1px solid rgba(212, 147, 74, 0.3);
+  border: 1px solid rgba(251, 146, 60, 0.28);
 }
 
 /* ── Admin table ── */
@@ -315,7 +331,7 @@ h1, h2, h3 {
 
 .admin-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(61, 80, 64, 0.5);
+  border-bottom: 1px solid rgba(38, 51, 72, 0.8);
   vertical-align: middle;
 }
 
@@ -398,7 +414,7 @@ h1, h2, h3 {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(18, 22, 19, 0.88);
+  background: rgba(10, 15, 26, 0.90);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -424,7 +440,7 @@ h1, h2, h3 {
 .spinner {
   width: 22px;
   height: 22px;
-  border: 2.5px solid rgba(196, 122, 58, 0.2);
+  border: 2.5px solid rgba(56, 189, 248, 0.18);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
