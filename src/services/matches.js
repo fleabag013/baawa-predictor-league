@@ -324,9 +324,6 @@ export async function syncTestMatches() {
   const matches = await fetchTodayPLMatches()
   if (!matches.length) return { added: 0 }
 
-  // Kickoff = now + 2 hours (bypasses the 60-min lock window)
-  const testKickoff = Timestamp.fromDate(new Date(Date.now() + 2 * 60 * 60 * 1000))
-
   const batch = writeBatch(db)
   for (const match of matches) {
     batch.set(doc(db, 'matches', `test_${match.id}`), {
@@ -339,10 +336,10 @@ export async function syncTestMatches() {
       venue:      match.venue           ?? null,
       stage:      'group',
       matchday:   'MD1',
-      kickoff:    testKickoff,
-      status:     'SCHEDULED',
-      homeScore:  null,
-      awayScore:  null,
+      kickoff:    Timestamp.fromDate(new Date(match.utcDate)),
+      status:     match.status          ?? 'SCHEDULED',
+      homeScore:  match.score?.fullTime?.home ?? null,
+      awayScore:  match.score?.fullTime?.away ?? null,
       isTest:     true,
       lastSynced: serverTimestamp(),
     })
