@@ -77,6 +77,7 @@ export default function Leaderboard() {
         return {
           userId: u.id,
           username: u.username,
+          tagline: u.tagline ?? null,
           totalPts: matchPts + bonusPts,
           matchPts,
           bonusPts,
@@ -181,7 +182,7 @@ export default function Leaderboard() {
             {/* Pool total + player count */}
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 16 }}>
               <div>
-                <p style={{ fontFamily: 'var(--font-heading)', fontSize: 32, color: 'var(--gold)', lineHeight: 1 }}>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 32, color: 'var(--gold)', lineHeight: 1 }}>
                   ₹{distributable.toLocaleString('en-IN')}
                 </p>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
@@ -189,7 +190,7 @@ export default function Leaderboard() {
                 </p>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <p style={{ fontFamily: 'var(--font-heading)', fontSize: 22, color: 'var(--accent)', lineHeight: 1 }}>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 22, color: 'var(--accent)', lineHeight: 1 }}>
                   {paidCount}
                 </p>
                 <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -208,7 +209,7 @@ export default function Leaderboard() {
                   textAlign: 'center',
                 }}>
                   <p style={{ fontSize: 13, fontWeight: 700, marginBottom: 4, color: 'var(--text)' }}>{p.label}</p>
-                  <p style={{ fontFamily: 'var(--font-heading)', fontSize: 18, color: p.color, lineHeight: 1 }}>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: 18, color: p.color, lineHeight: 1 }}>
                     {p.mystery ? '???' : `₹${Math.floor(distributable * p.pct / 100).toLocaleString('en-IN')}`}
                   </p>
                   <p style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>({p.pct}%)</p>
@@ -295,7 +296,7 @@ export default function Leaderboard() {
                   >
                     {/* Position */}
                     <div style={{
-                      fontFamily: 'var(--font-heading)',
+                      fontFamily: MEDAL[row.rank] ? 'var(--font-body)' : 'var(--font-mono)',
                       fontSize: row.rank <= 3 ? 22 : 16,
                       color: row.rank <= 3 ? 'var(--gold)' : 'var(--text-muted)',
                       textAlign: 'center',
@@ -324,6 +325,16 @@ export default function Leaderboard() {
                           </span>
                         )}
                       </p>
+                      {row.tagline && (
+                        <p style={{
+                          fontFamily: 'var(--font-heading)',
+                          fontStyle: 'italic',
+                          fontSize: 12, color: 'var(--bone)', marginTop: 1,
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        }}>
+                          {row.tagline}
+                        </p>
+                      )}
                       {row.bonusPts > 0 && (
                         <p style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1 }}>
                           incl. +{row.bonusPts} bonus
@@ -344,7 +355,7 @@ export default function Leaderboard() {
                     {/* Total points */}
                     <div style={{ textAlign: 'right' }}>
                       <span style={{
-                        fontFamily: 'var(--font-heading)',
+                        fontFamily: 'var(--font-mono)',
                         fontSize: 22,
                         color: row.rank === 1 ? 'var(--gold)' : isMe ? 'var(--accent)' : 'var(--text)',
                         lineHeight: 1,

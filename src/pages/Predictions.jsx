@@ -89,7 +89,7 @@ function PredictionCard({
 
   return (
     <div style={{
-      background:    'var(--bg)',
+      background:    'var(--card)',
       border:        `1px solid ${live ? 'rgba(196,122,58,0.4)' : locked ? 'var(--border)' : 'rgba(196,122,58,0.2)'}`,
       borderRadius:  12,
       padding:       '16px 18px',
@@ -120,6 +120,7 @@ function PredictionCard({
         )}
         {finished && pts !== null && pts !== undefined && (
           <span style={{
+            fontFamily: 'var(--font-mono)',
             fontSize: 11, fontWeight: 700, padding: '2px 8px',
             background: pts > 0 ? 'rgba(196,122,58,0.12)' : 'rgba(122,139,160,0.1)',
             color: ptsColor,
@@ -164,7 +165,7 @@ function PredictionCard({
           {finished ? (
             <>
               {/* Actual score */}
-              <div style={{ fontFamily: 'var(--font-heading)', fontSize: 26, color: 'var(--text)', letterSpacing: '0.04em', lineHeight: 1 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 24, color: 'var(--text)', letterSpacing: '0.04em', lineHeight: 1 }}>
                 {match.homeScore} – {match.awayScore}
               </div>
               {/* User's prediction */}
@@ -180,7 +181,7 @@ function PredictionCard({
           ) : locked ? (
             <>
               {/* Show user's locked-in prediction */}
-              <div style={{ fontFamily: 'var(--font-heading)', fontSize: 26, color: 'var(--accent)', letterSpacing: '0.04em', lineHeight: 1 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 24, color: 'var(--accent)', letterSpacing: '0.04em', lineHeight: 1 }}>
                 {homeVal !== '' && awayVal !== '' ? `${homeVal} – ${awayVal}` : '? – ?'}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -202,12 +203,12 @@ function PredictionCard({
                 style={{
                   width: 46, height: 46, borderRadius: 8,
                   background: 'var(--card)', border: '1px solid var(--border)',
-                  color: 'var(--accent)', fontFamily: 'var(--font-heading)',
+                  color: 'var(--accent)', fontFamily: 'var(--font-mono)',
                   fontSize: 22, textAlign: 'center', outline: 'none',
                   MozAppearance: 'textfield',
                 }}
               />
-              <span style={{ color: 'var(--text-muted)', fontSize: 18, fontFamily: 'var(--font-heading)' }}>–</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: 18, fontFamily: 'var(--font-mono)' }}>–</span>
               <input
                 type="number" min="0" max="99" step="1"
                 value={localAway}
@@ -220,7 +221,7 @@ function PredictionCard({
                 style={{
                   width: 46, height: 46, borderRadius: 8,
                   background: 'var(--card)', border: '1px solid var(--border)',
-                  color: 'var(--accent)', fontFamily: 'var(--font-heading)',
+                  color: 'var(--accent)', fontFamily: 'var(--font-mono)',
                   fontSize: 22, textAlign: 'center', outline: 'none',
                   MozAppearance: 'textfield',
                 }}
@@ -470,6 +471,7 @@ export default function Predictions() {
                 {/* Countdown strip above card */}
                 {countdown && !isMatchLocked(match.kickoff) && (
                   <p style={{
+                    fontFamily: 'var(--font-mono)',
                     fontSize: 11, marginBottom: 4, textAlign: 'center',
                     color: countdown.urgent ? '#ff5555' : 'var(--text-muted)',
                     fontWeight: countdown.urgent ? 700 : 400,

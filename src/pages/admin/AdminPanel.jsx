@@ -4,8 +4,8 @@ import { collection, getDocs, doc, updateDoc, orderBy, query, getDoc } from 'fir
 import { db } from '../../firebase'
 import { useAuth } from '../../contexts/AuthContext'
 import PinInput from '../../components/PinInput'
-import BaawaLogo from '../../components/BaawaLogo'
-import { syncFixtures, syncResults } from '../../services/matches'
+import Logo from '../../components/Logo'
+import { syncFixtures, syncResults, syncTestMatches, removeTestMatches } from '../../services/matches'
 import { calculateAllScores, calculateBonusScores, countPredictions } from '../../services/predictions'
 import { syncSquads } from '../../services/squads'
 
@@ -40,6 +40,12 @@ export default function AdminPanel() {
   const [syncingSquads, setSyncingSquads]     = useState(false)
   const [syncSquadsMsg, setSyncSquadsMsg]     = useState('')
   const [squadsCache, setSquadsCache]         = useState(null)
+
+  // ── Test data state ──
+  const [syncingTest,   setSyncingTest]   = useState(false)
+  const [syncTestMsg,   setSyncTestMsg]   = useState('')
+  const [removingTest,  setRemovingTest]  = useState(false)
+  const [removeTestMsg, setRemoveTestMsg] = useState('')
 
   // ── Scoring state ──
   const [scoring,     setScoring]     = useState(false)
@@ -141,6 +147,37 @@ export default function AdminPanel() {
       setSyncSquadsMsg(`Error: ${err.message ?? 'Sync failed.'}`)
     } finally {
       setSyncingSquads(false)
+    }
+  }
+
+  // ── Test data handlers ──
+  async function handleSyncTestMatches() {
+    setSyncingTest(true)
+    setSyncTestMsg('')
+    try {
+      const { added } = await withFirestoreTimeout(syncTestMatches(), 'Sync Test Matches')
+      setSyncTestMsg(
+        added > 0
+          ? `✓ Done — ${added} Premier League fixture${added !== 1 ? 's' : ''} written as test data (MD1, kickoff +2 h).`
+          : '⚠️ No Premier League fixtures found for today.'
+      )
+    } catch (err) {
+      setSyncTestMsg(`Error: ${err.message ?? 'Sync failed.'}`)
+    } finally {
+      setSyncingTest(false)
+    }
+  }
+
+  async function handleRemoveTestMatches() {
+    setRemovingTest(true)
+    setRemoveTestMsg('')
+    try {
+      const { removed } = await withFirestoreTimeout(removeTestMatches(), 'Remove Test Matches')
+      setRemoveTestMsg(`✓ Done — ${removed} test match${removed !== 1 ? 'es' : ''} removed from Firestore.`)
+    } catch (err) {
+      setRemoveTestMsg(`Error: ${err.message ?? 'Remove failed.'}`)
+    } finally {
+      setRemovingTest(false)
     }
   }
 
@@ -246,7 +283,7 @@ export default function AdminPanel() {
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <BaawaLogo height={40} />
+            <Logo variant="small" height={36} />
             <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 28, color: 'var(--text)', lineHeight: 1 }}>Admin Panel</h1>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -272,6 +309,9 @@ export default function AdminPanel() {
           </button>
           <button className={`tab${tab === 'stats'    ? ' active' : ''}`} onClick={() => setTab('stats')}>
             Stats
+          </button>
+          <button className={`tab${tab === 'testing'  ? ' active' : ''}`} onClick={() => setTab('testing')}>
+            Testing
           </button>
         </div>
 
@@ -639,6 +679,69 @@ export default function AdminPanel() {
               </p>
             </div>
           </>
+        )}
+
+        {/* ── Testing tab ── */}
+        {tab === 'testing' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+            {/* Warning banner */}
+            <div style={{
+              border: '1px solid rgba(255,23,68,0.25)',
+              background: 'rgba(255,23,68,0.05)',
+              borderRadius: 10, padding: '14px 16px',
+            }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--red)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                ⚠️ Test Data Only
+              </p>
+              {[
+                'Test matches are tagged isTest: true and can be removed cleanly with the button below.',
+                'They are written to MD1 (group stage) with kickoff set to now + 2 hours — the 60-min lock will not trigger.',
+                'Doc IDs are prefixed test_ so they never collide with real World Cup match IDs.',
+                'Remove all test data before going live. Do not run Score Calculation against test matches.',
+              ].map((line, i) => (
+                <p key={i} style={{ fontSize: 12, color: 'var(--text-muted)', paddingLeft: 10, borderLeft: '2px solid rgba(255,23,68,0.25)', marginBottom: i < 3 ? 6 : 0 }}>
+                  {line}
+                </p>
+              ))}
+            </div>
+
+            {/* Sync Test Matches */}
+            <div className="card">
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 4 }}>
+                Sync Test Matches
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20, lineHeight: 1.6 }}>
+                Fetches today's Premier League fixtures from football-data.org and writes them to
+                the <code style={{ color: 'var(--accent)', fontSize: 12 }}>matches</code> collection
+                as <code style={{ color: 'var(--accent)', fontSize: 12 }}>MD1</code> test data.
+                Kickoff times are set to <strong>now + 2 hours</strong> so predictions and joker
+                placement can be tested freely without hitting the lock window.
+              </p>
+              <button className="btn btn-primary" onClick={handleSyncTestMatches} disabled={syncingTest}>
+                {syncingTest ? <><span className="spinner" /> Syncing…</> : '🧪 Sync Test Matches'}
+              </button>
+              <SyncResult msg={syncTestMsg} />
+            </div>
+
+            {/* Remove Test Matches */}
+            <div className="card">
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, marginBottom: 4 }}>
+                Remove Test Matches
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20, lineHeight: 1.6 }}>
+                Deletes every document in the <code style={{ color: 'var(--accent)', fontSize: 12 }}>matches</code> collection
+                where <code style={{ color: 'var(--accent)', fontSize: 12 }}>isTest === true</code>.
+                This cleanly removes all test data added by the button above and does not touch
+                any real World Cup fixtures.
+              </p>
+              <button className="btn btn-danger" onClick={handleRemoveTestMatches} disabled={removingTest}>
+                {removingTest ? <><span className="spinner" /> Removing…</> : '🗑 Remove Test Matches'}
+              </button>
+              <SyncResult msg={removeTestMsg} />
+            </div>
+
+          </div>
         )}
 
       </div>

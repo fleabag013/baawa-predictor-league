@@ -82,7 +82,7 @@ function PredRow({ match, prediction, userId }) {
       alignItems: 'center',
       gap: 8,
       padding: '10px 14px',
-      borderBottom: '1px solid rgba(42,58,46,0.6)',
+      borderBottom: '1px solid var(--border)',
       fontSize: 13,
     }}>
       {/* Teams */}
@@ -105,7 +105,7 @@ function PredRow({ match, prediction, userId }) {
       {/* Actual result / live status / countdown */}
       <div style={{ textAlign: 'center' }}>
         {finished && match.homeScore !== null ? (
-          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 16, color: 'var(--text)' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 15, color: 'var(--text)' }}>
             {match.homeScore}–{match.awayScore}
           </span>
         ) : live ? (
@@ -114,6 +114,7 @@ function PredRow({ match, prediction, userId }) {
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>🔒</span>
         ) : countdown ? (
           <span style={{
+            fontFamily: 'var(--font-mono)',
             fontSize: 10,
             color: countdown.urgent ? '#ff5555' : 'var(--text-muted)',
             fontWeight: countdown.urgent ? 700 : 400,
@@ -129,7 +130,7 @@ function PredRow({ match, prediction, userId }) {
       <div style={{ textAlign: 'center' }}>
         {hasPred && predHome !== null && predAway !== null ? (
           <span style={{
-            fontFamily: 'var(--font-heading)', fontSize: 16,
+            fontFamily: 'var(--font-mono)', fontSize: 15,
             color: exactScore ? 'var(--gold)' : correctOutcome ? 'var(--accent)' : finished ? 'var(--red)' : 'var(--text)',
           }}>
             {predHome}–{predAway}
@@ -331,11 +332,19 @@ export default function ViewPredictions() {
               background: 'var(--card)', border: '1px solid var(--border)',
               borderRadius: 12, padding: '14px 18px', marginBottom: 20,
             }}>
-              <div>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <p style={{ fontFamily: 'var(--font-heading)', fontSize: 22, color: 'var(--accent)' }}>
                   {selectedUser?.username ?? '…'}
                 </p>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                {selectedUser?.tagline && (
+                  <p style={{
+                    fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+                    fontSize: 15, color: 'var(--bone)', marginTop: 3, lineHeight: 1.3,
+                  }}>
+                    {selectedUser.tagline}
+                  </p>
+                )}
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: selectedUser?.tagline ? 4 : 2 }}>
                   {predictions.length} predictions submitted
                 </p>
               </div>

@@ -4,7 +4,7 @@ import {
   where, Timestamp, serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import { fetchFixtures, fetchResult } from './footballApi'
+import { fetchFixtures, fetchResult, fetchTodayPLMatches } from './footballApi'
 
 // ── Firestore subscription ────────────────────────────────────────────────────
 
@@ -288,4 +288,66 @@ export async function updateMatchResult(matchId, homeScore, awayScore) {
     status:     'FINISHED',
     lastSynced: serverTimestamp(),
   })
+}
+
+// ── Test-data helpers (admin testing only) ────────────────────────────────────
+
+/**
+ * Fetches today's Premier League fixtures and writes them to Firestore as
+ * test data under matchday MD1, stage 'group'.
+ *
+ * Key differences from real sync:
+ *  - Doc IDs prefixed with "test_" so they never collide with WC match IDs.
+ *  - Kickoff set to now + 2 hours so the 60-minute prediction lock is clear.
+ *  - isTest: true so they can be bulk-deleted by removeTestMatches().
+ *
+ * Returns { added }.
+ */
+export async function syncTestMatches() {
+  const matches = await fetchTodayPLMatches()
+  if (!matches.length) return { added: 0 }
+
+  // Kickoff = now + 2 hours (bypasses the 60-min lock window)
+  const testKickoff = Timestamp.fromDate(new Date(Date.now() + 2 * 60 * 60 * 1000))
+
+  const batch = writeBatch(db)
+  for (const match of matches) {
+    batch.set(doc(db, 'matches', `test_${match.id}`), {
+      matchId:    match.id,
+      home:       match.homeTeam.name,
+      away:       match.awayTeam.name,
+      homeLogo:   match.homeTeam.crest  ?? null,
+      awayLogo:   match.awayTeam.crest  ?? null,
+      group:      null,
+      venue:      match.venue           ?? null,
+      stage:      'group',
+      matchday:   'MD1',
+      kickoff:    testKickoff,
+      status:     'SCHEDULED',
+      homeScore:  null,
+      awayScore:  null,
+      isTest:     true,
+      lastSynced: serverTimestamp(),
+    })
+  }
+  await batch.commit()
+
+  return { added: matches.length }
+}
+
+/**
+ * Deletes every document in the matches collection that has isTest: true.
+ * Returns { removed }.
+ */
+export async function removeTestMatches() {
+  const snap = await getDocs(
+    query(collection(db, 'matches'), where('isTest', '==', true))
+  )
+  if (snap.empty) return { removed: 0 }
+
+  const batch = writeBatch(db)
+  snap.docs.forEach(d => batch.delete(d.ref))
+  await batch.commit()
+
+  return { removed: snap.size }
 }

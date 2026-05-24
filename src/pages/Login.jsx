@@ -4,7 +4,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import PinInput from '../components/PinInput'
-import BaawaLogo from '../components/BaawaLogo'
+import Logo from '../components/Logo'
 
 export default function Login() {
   const nav = useNavigate()
@@ -73,7 +73,7 @@ export default function Login() {
     <div className="page fade-in">
       {/* Logo above card */}
       <div style={{ marginBottom: 28, textAlign: 'center' }}>
-        <BaawaLogo height={72} style={{ margin: '0 auto' }} />
+        <Logo variant="small" height={56} style={{ margin: '0 auto' }} />
       </div>
 
       <div className="card">

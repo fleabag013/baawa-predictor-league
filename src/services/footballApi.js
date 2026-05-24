@@ -50,3 +50,11 @@ export async function fetchSquads() {
   const data = await apiFetch('/competitions/WC/teams?season=2026')
   return data.teams ?? []
 }
+
+// Fetch today's Premier League matches (TEST USE ONLY).
+// Date is computed at call-time so it's always "today".
+export async function fetchTodayPLMatches() {
+  const today = new Date().toISOString().slice(0, 10) // 'YYYY-MM-DD'
+  const data  = await apiFetch(`/competitions/PL/matches?dateFrom=${today}&dateTo=${today}`)
+  return data.matches ?? []
+}

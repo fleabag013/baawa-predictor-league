@@ -24,7 +24,7 @@ function MatchCard({ match, isActive }) {
 
   return (
     <div style={{
-      background:   'var(--bg)',
+      background:   'var(--card)',
       border:       `1px solid ${live ? 'rgba(196,122,58,0.4)' : 'var(--border)'}`,
       borderRadius: 12,
       padding:      '16px 18px',
@@ -77,8 +77,8 @@ function MatchCard({ match, isActive }) {
         <div style={{ textAlign: 'center', minWidth: 64 }}>
           {hasScore ? (
             <div style={{
-              fontFamily:  'var(--font-heading)',
-              fontSize:    28,
+              fontFamily:  'var(--font-mono)',
+              fontSize:    26,
               letterSpacing: '0.04em',
               color:       finished ? 'var(--text)' : 'var(--accent)',
               lineHeight:  1,
@@ -108,7 +108,7 @@ function MatchCard({ match, isActive }) {
                 {statusLabel(match.status)}
               </span>
             ) : (
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                 {formatKickoff(match.kickoff)}
               </span>
             )}

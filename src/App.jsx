@@ -15,6 +15,8 @@ import Leaderboard from './pages/Leaderboard'
 import Rules        from './pages/Rules'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminPanel from './pages/admin/AdminPanel'
+import PointsHistory from './pages/PointsHistory'
+import PicksLeft from './pages/PicksLeft'
 
 export default function App() {
   return (
@@ -56,6 +58,12 @@ export default function App() {
           } />
           <Route path="/view-predictions" element={
             <RequireAuth><ViewPredictions /></RequireAuth>
+          } />
+          <Route path="/points-history" element={
+            <RequireAuth><PointsHistory /></RequireAuth>
+          } />
+          <Route path="/picks-left" element={
+            <RequireAuth><PicksLeft /></RequireAuth>
           } />
 
           {/* Admin */}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import BaawaLogo from '../../components/BaawaLogo'
+import Logo from '../../components/Logo'
 
 const ADMIN_PASSWORD = 'wcpl2026'
 
@@ -35,7 +35,7 @@ export default function AdminLogin() {
     <div className="page fade-in">
       {/* Logo above card */}
       <div style={{ marginBottom: 28, textAlign: 'center' }}>
-        <BaawaLogo height={64} style={{ margin: '0 auto' }} />
+        <Logo variant="small" height={52} style={{ margin: '0 auto' }} />
       </div>
 
       <div className="card" style={{ maxWidth: 380 }}>

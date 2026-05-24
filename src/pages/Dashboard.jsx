@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { collection, getDocs, query, where, getDoc, doc } from 'firebase/firestore'
+import { collection, getDocs, query, where, getDoc, doc, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { getActiveMatchday, MATCHDAY_LABELS } from '../services/matches'
 import { isBonusLocked } from '../services/predictions'
-import BaawaLogo from '../components/BaawaLogo'
+import Logo from '../components/Logo'
 
 const LIVE_FEATURES = [
   { icon: '⚽', label: 'Predictions',       desc: 'Predict scores · joker doubles your points',         route: '/predictions' },
@@ -23,6 +23,41 @@ export default function Dashboard() {
   const nav = useNavigate()
 
   const [dashData, setDashData] = useState(null)
+
+  // ── Tagline state ─────────────────────────────────────────────────────────
+  const [tagline,        setTagline]        = useState('')
+  const [taglineEditing, setTaglineEditing] = useState(false)
+  const [taglineDraft,   setTaglineDraft]   = useState('')
+  const taglineRef = useRef(null)
+  // Keep a stable ref to draft so the onBlur handler isn't stale
+  const taglineDraftRef = useRef('')
+
+  // ── Load tagline ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!user?.id) return
+    getDoc(doc(db, 'users', user.id)).then(snap => {
+      if (snap.exists()) setTagline(snap.data().tagline ?? '')
+    }).catch(() => {})
+  }, [user?.id])
+
+  function startTaglineEdit() {
+    setTaglineDraft(tagline)
+    taglineDraftRef.current = tagline
+    setTaglineEditing(true)
+    setTimeout(() => taglineRef.current?.focus(), 0)
+  }
+
+  async function handleTaglineBlur() {
+    const trimmed = taglineDraftRef.current.trim().slice(0, 60)
+    setTaglineEditing(false)
+    if (trimmed === tagline) return           // nothing changed
+    try {
+      await updateDoc(doc(db, 'users', user.id), { tagline: trimmed })
+      setTagline(trimmed)
+    } catch (err) {
+      console.error('Tagline save error:', err)
+    }
+  }
 
   // ── Load dashboard stats ──────────────────────────────────────────────────
   useEffect(() => {
@@ -93,7 +128,7 @@ export default function Dashboard() {
         {/* Top bar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <BaawaLogo height={36} />
+            <Logo variant="small" height={36} />
             <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 26, color: 'var(--text)', lineHeight: 1 }}>
               Dashboard
             </h1>
@@ -117,6 +152,60 @@ export default function Dashboard() {
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 42, color: 'var(--accent)', letterSpacing: '0.02em' }}>
               {user?.username}
             </h2>
+
+            {/* Tagline — inline edit on click */}
+            {taglineEditing ? (
+              <div style={{ marginTop: 6 }}>
+                <input
+                  ref={taglineRef}
+                  value={taglineDraft}
+                  onChange={e => {
+                    const v = e.target.value.slice(0, 60)
+                    setTaglineDraft(v)
+                    taglineDraftRef.current = v
+                  }}
+                  onBlur={handleTaglineBlur}
+                  placeholder="say something…"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    borderBottom: '1px solid var(--forest-edge)',
+                    outline: 'none',
+                    fontFamily: 'var(--font-heading)',
+                    fontStyle: 'italic',
+                    fontSize: 18,
+                    color: 'var(--bone)',
+                    width: '100%',
+                    padding: '2px 0',
+                    letterSpacing: '0.01em',
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 3 }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: taglineDraft.length >= 50 ? 'var(--accent)' : 'var(--text-muted)' }}>
+                    {taglineDraft.length}/60
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p
+                onClick={startTaglineEdit}
+                title="Click to edit your tagline"
+                style={{
+                  fontFamily:  'var(--font-heading)',
+                  fontStyle:   'italic',
+                  fontSize:    18,
+                  color:       tagline ? 'var(--bone)' : 'var(--text-muted)',
+                  opacity:     tagline ? 1 : 0.55,
+                  marginTop:   6,
+                  cursor:      'text',
+                  userSelect:  'none',
+                  letterSpacing: '0.01em',
+                }}
+              >
+                {tagline || '"say something…"'}
+              </p>
+            )}
+
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
               <span className="badge badge-paid">✓ Paid</span>
               <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>You're in the league!</span>
@@ -126,12 +215,18 @@ export default function Dashboard() {
 
         {/* Stats cards */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-          {/* Total Points */}
-          <div style={{
-            background: 'var(--card)', border: '1px solid var(--border)',
-            borderRadius: 12, padding: '14px 16px', textAlign: 'center',
-          }}>
-            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 36, color: 'var(--gold)', lineHeight: 1 }}>
+          {/* Total Points — tappable → /points-history */}
+          <div
+            onClick={() => nav('/points-history')}
+            style={{
+              background: 'var(--card)', border: '1px solid var(--border)',
+              borderRadius: 12, padding: '14px 16px', textAlign: 'center',
+              cursor: 'pointer', transition: 'border-color 0.18s, transform 0.18s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.transform = 'translateY(-1px)' }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none' }}
+          >
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 36, color: 'var(--gold)', lineHeight: 1 }}>
               {dashData ? dashData.totalPts : '—'}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -142,15 +237,21 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Picks Remaining */}
-          <div style={{
-            background: 'var(--card)', border: '1px solid var(--border)',
-            borderRadius: 12, padding: '14px 16px', textAlign: 'center',
-          }}>
+          {/* Picks Remaining — tappable → /picks-left */}
+          <div
+            onClick={() => nav('/picks-left')}
+            style={{
+              background: 'var(--card)', border: '1px solid var(--border)',
+              borderRadius: 12, padding: '14px 16px', textAlign: 'center',
+              cursor: 'pointer', transition: 'border-color 0.18s, transform 0.18s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.transform = 'translateY(-1px)' }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none' }}
+          >
             {dashData?.remaining ? (
               <>
                 <div style={{
-                  fontFamily: 'var(--font-heading)', fontSize: 36, lineHeight: 1,
+                  fontFamily: 'var(--font-mono)', fontSize: 36, lineHeight: 1,
                   color: dashData.remaining.not > 0 ? 'var(--gold)' : 'var(--accent)',
                 }}>
                   {dashData.remaining.not}
@@ -164,7 +265,7 @@ export default function Dashboard() {
               </>
             ) : (
               <>
-                <div style={{ fontFamily: 'var(--font-heading)', fontSize: 36, color: 'var(--text-muted)', lineHeight: 1 }}>—</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 36, color: 'var(--text-muted)', lineHeight: 1 }}>—</div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   Picks Remaining
                 </div>

@@ -5,19 +5,31 @@
 }
 
 :root {
-  /* ── Dark backgrounds ────────────────────────────── */
-  --bg:         #1D2620;   /* Ink — brand primary background */
-  --card:       #232E25;   /* Slightly lighter ink for card surfaces */
-  --card-hover: #2A3A2E;   /* Forest — card hover state */
+  /* ── Baawa brand palette ──────────────────────────── */
+  --ink:         #1D2620;   /* Primary background */
+  --forest:      #2A3A2E;   /* Card surface */
+  --forest-edge: #3D5040;   /* Border / step-dot / divider above forest */
+  --forest-deep: #232E25;   /* Darker inset surface (input bg) */
+  --cream:       #F1E9D8;   /* Primary text */
+  --paper:       #EDE3CE;   /* Slightly warmer cream (alt) */
+  --bone:        #E8DEC7;   /* Muted cream (alt) — bio text */
+  --clay:        #C47A3A;   /* The one accent — ball, dot, CTA */
+  --clay-dim:    #A86230;   /* Darker clay for hover/dim */
+  --clay-bg:     rgba(196,122,58,0.08); /* Subtle clay tint */
+  --ochre:       #D4934A;   /* Warmer alt — prize amounts, gold */
+  --sage:        #8AA088;   /* Muted / secondary text */
 
-  /* ── Baawa brand colours ──────────────────────────── */
-  --accent:     #C47A3A;   /* Clay — the ball, the dot, the one accent */
-  --accent-dim: #A86230;   /* Darker clay for dim/hover states */
-  --gold:       #D4934A;   /* Ochre — warmer alt, prize amounts */
-  --red:        #ff1744;   /* Error red (unchanged) */
-  --text:       #F1E9D8;   /* Cream — primary type on ink */
-  --text-muted: #8AA088;   /* Sage — muted/secondary text */
-  --border:     #2A3A2E;   /* Forest — border colour */
+  /* ── Legacy aliases (keep existing JSX working) ──── */
+  --bg:         var(--ink);
+  --card:       var(--forest);
+  --card-hover: #334838;
+  --accent:     var(--clay);
+  --accent-dim: var(--clay-dim);
+  --gold:       var(--ochre);
+  --red:        #ff1744;
+  --text:       var(--cream);
+  --text-muted: var(--sage);
+  --border:     var(--forest-edge);
 
   /* ── Fonts ────────────────────────────────────────── */
   --font-heading: 'Instrument Serif', Georgia, 'Times New Roman', serif;
@@ -79,7 +91,7 @@ h1, h2, h3 {
   justify-content: center;
   gap: 8px;
   padding: 14px 24px;
-  border-radius: 10px;
+  border-radius: 6px;
   font-family: var(--font-body);
   font-size: 15px;
   font-weight: 600;
@@ -303,7 +315,7 @@ h1, h2, h3 {
 
 .admin-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(42, 58, 46, 0.6);
+  border-bottom: 1px solid rgba(61, 80, 64, 0.5);
   vertical-align: middle;
 }
 
@@ -339,7 +351,17 @@ h1, h2, h3 {
 
 .tab.active {
   background: var(--card);
-  color: var(--text);
+  color: var(--clay);
+}
+
+/* ── Kicker label ── */
+.kicker {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 /* ── Stats grid ── */
@@ -351,7 +373,7 @@ h1, h2, h3 {
 }
 
 .stat-card {
-  background: var(--bg);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 20px 16px;
@@ -359,7 +381,7 @@ h1, h2, h3 {
 }
 
 .stat-value {
-  font-family: var(--font-heading);
+  font-family: var(--font-mono);
   font-size: 36px;
   line-height: 1;
   margin-bottom: 4px;
