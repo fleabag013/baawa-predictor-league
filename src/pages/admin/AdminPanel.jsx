@@ -232,11 +232,22 @@ export default function AdminPanel() {
     setRemoving(true)
     setRemoveMsg('')
     try {
-      await deleteDoc(doc(db, 'users', removeModal.id))
+      await withFirestoreTimeout(
+        deleteDoc(doc(db, 'users', removeModal.id)),
+        'Remove Player'
+      )
       setUsers(prev => prev.filter(u => u.id !== removeModal.id))
       setRemoveModal(null)
-    } catch {
-      setRemoveMsg('Failed to remove player.')
+    } catch (err) {
+      const msg = err?.message ?? ''
+      setRemoveMsg(
+        msg.includes('timed out')
+          ? 'Timed out — check Firestore security rules allow deletes on the users collection.'
+          : msg.includes('permission')
+          ? 'Permission denied — Firestore rules are blocking this delete.'
+          : 'Failed to remove player.'
+      )
+    } finally {
       setRemoving(false)
     }
   }
