@@ -10,7 +10,7 @@ import { fetchFixtures, fetchResult, fetchTodayPLMatches } from './footballApi'
 // true  → only show matches where isTest === true  (hides World Cup data)
 // false → only show real matches (hides test data)
 // ⚠️  Set to false before deployment.
-export const TESTING_MODE = true
+export const TESTING_MODE = false
 
 /**
  * Filters a matches array to only the set appropriate for the current mode.
