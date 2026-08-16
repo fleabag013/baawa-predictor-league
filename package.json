@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "db:test": "cd db && ./run_tests.sh"
+    "db:test": "cd db && ./run_tests.sh",
+    "lint": "eslint src api scripts",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
@@ -17,9 +19,11 @@
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
+    "globals": "^17.11.0",
     "playwright": "^1.62.1",
     "vite": "^5.4.10"
   }

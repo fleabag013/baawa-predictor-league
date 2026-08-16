@@ -322,6 +322,29 @@ function EditRow({ value, onChange, onSave, onCancel, busy, placeholder, big }) 
   )
 }
 
+// ── session cache ────────────────────────────────────────────────────────────
+
+/**
+ * A head start, never the source of truth. Paints the dashboard from the last
+ * visit so navigating back doesn't flash a spinner; the real data replaces it
+ * as soon as it lands.
+ *
+ * Wrapped in try/catch because sessionStorage throws outright in some private
+ * browsing modes, and a cache miss must never be able to take the page down.
+ */
+const CACHE_KEY = 'bpl_dash'
+
+function readCache() {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
+function writeCache(value) {
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(value)) } catch { /* ignore */ }
+}
+
 // ── pieces ───────────────────────────────────────────────────────────────────
 
 /** Each tile goes somewhere: points to your breakdown, picks to what you owe,
