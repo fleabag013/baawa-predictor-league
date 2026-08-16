@@ -1,0 +1,210 @@
+import { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
+import BaawaHeader from '../components/BaawaHeader'
+import { getCurrentLeague, getStandings, getMyEntries } from '../services/predictions'
+
+/**
+ * Per-league standings.
+ *
+ * The World Cup version recomputed the whole leaderboard in the browser and then
+ * wrote the result back to `cache/leaderboard` from the client — so the standings
+ * everyone saw were only as fresh, and as correct, as whoever last opened the
+ * page. This reads a server-side `standings` view. Nothing is computed here and
+ * nothing is written back.
+ *
+ * Prize percentages are of the TOTAL pot (admin 15 / 1st 50 / 2nd 25 / 3rd 10),
+ * one denominator. The old page showed a "distributable" figure of
+ * `players × 500 × 0.9` and then percentages of *that*, which is the
+ * two-denominator confusion the rebuild set out to remove.
+ */
+
+const PRIZES = [
+  { place: '1st', pc: 50, color: '#FB923C' },
+  { place: '2nd', pc: 25, color: '#8A9E8D' },
+  { place: '3rd', pc: 10, color: '#A89880' },
+]
+const ADMIN_PC = 15
+
+export default function Leaderboard() {
+  const nav = useNavigate()
+  const { user } = useAuth()
+
+  const [league,   setLeague]   = useState(null)
+  const [rows,     setRows]     = useState([])
+  const [paidCount, setPaidCount] = useState(0)
+  const [loading,  setLoading]  = useState(true)
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const lg = await getCurrentLeague()
+        if (!lg || !active) return
+        const [standings, entries] = await Promise.all([
+          getStandings(lg.id),
+          getMyEntries(),
+        ])
+        if (!active) return
+        setLeague(lg)
+        setRows(standings)
+        setPaidCount(standings.length)
+        void entries
+      } catch (err) {
+        console.warn('[leaderboard] load failed:', err.message)
+      } finally {
+        if (active) setLoading(false)
+      }
+    })()
+    return () => { active = false }
+  }, [])
+
+  const pot = (league?.entry_fee ?? 0) * paidCount
+
+  if (loading) return (
+    <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center', gap: 12, padding: 60 }}>
+      <span className="spinner" />
+      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading leaderboard…</div>
+    </div>
+  )
+
+  return (
+    <div className="page fade-in" style={{ justifyContent: 'flex-start', paddingBottom: 88 }}>
+      <div style={{ width: '100%', maxWidth: 640, margin: '0 auto' }}>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
+          <div>
+            <BaawaHeader page="leaderboard" />
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              {league?.name ?? '—'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link className="nav-btn" to="/rules">📖 Rules</Link>
+            <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>
+          </div>
+        </div>
+
+        {rows.length > 0 && (
+          <div style={{
+            background: 'var(--clay-bg)', border: '1px solid rgba(56,189,248,0.20)',
+            borderRadius: 16, padding: '20px 24px', marginBottom: 24,
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16 }}>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 32, color: 'var(--gold)', lineHeight: 1 }}>
+                  ₹{pot.toLocaleString('en-IN')}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Total prize pool</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 22, color: 'var(--accent)', lineHeight: 1 }}>
+                  {paidCount}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>players</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {PRIZES.map(p => (
+                <div key={p.place} style={{ background: 'var(--card-hover)', borderRadius: 10, padding: '10px 12px', textAlign: 'center' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{p.place}</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 16, color: p.color }}>
+                    ₹{Math.floor(pot * p.pc / 100).toLocaleString('en-IN')}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>({p.pc}%)</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'center', marginTop: 8 }}>
+              Admin {ADMIN_PC}% · all percentages are of the total pot · tied places split the pooled prizes
+            </div>
+          </div>
+        )}
+
+        {rows.length === 0 ? (
+          <div style={{ background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)', padding: '48px 24px', textAlign: 'center' }}>
+            <div style={{ fontSize: 32, marginBottom: 12 }}>📭</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>No players yet</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              The leaderboard will appear once players join and scores are calculated.
+            </div>
+          </div>
+        ) : (
+          <>
+            <div style={{
+              display: 'grid', gridTemplateColumns: '44px 1fr 52px 52px 52px 68px', gap: 8,
+              padding: '0 14px 8px', fontSize: 10, textTransform: 'uppercase',
+              letterSpacing: '0.06em', color: 'var(--text-muted)',
+            }}>
+              <span>#</span><span>Player</span>
+              <span title="Correct outcomes" style={{ cursor: 'help' }}>✓</span>
+              <span title="Exact scorelines" style={{ cursor: 'help' }}>🎯</span>
+              <span title="Points from jokered picks" style={{ cursor: 'help' }}>⚡</span>
+              <span style={{ textAlign: 'right' }}>Pts</span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {rows.map(r => {
+                const isMe  = r.player_id === user?.id
+                const isTop = r.rank <= 3
+                const medal = { 1: '🥇', 2: '🥈', 3: '🥉' }[r.rank]
+                return (
+                  <div key={r.player_id}
+                    onClick={() => nav(`/player/${r.player_id}`)}
+                    style={{
+                      display: 'grid', gridTemplateColumns: '44px 1fr 52px 52px 52px 68px', gap: 8,
+                      alignItems: 'center', padding: '13px 14px', borderRadius: 12, cursor: 'pointer',
+                      background: isMe ? 'var(--clay-bg)' : isTop ? 'rgba(56,189,248,0.04)' : 'var(--card)',
+                      border: isMe ? '1px solid rgba(56,189,248,0.35)'
+                            : r.rank === 1 ? '1px solid rgba(251,146,60,0.30)' : '1px solid transparent',
+                    }}>
+                    <span style={{
+                      fontSize: medal ? 22 : 16, fontFamily: medal ? 'inherit' : 'var(--font-mono)',
+                      color: medal ? 'var(--gold)' : 'var(--text-muted)',
+                    }}>{medal ?? r.rank}</span>
+
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{
+                        fontWeight: 600, fontSize: 'clamp(0.75rem, 3.5vw, 0.875rem)',
+                        color: isMe ? 'var(--accent)' : 'var(--text)',
+                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block',
+                      }}>
+                        {r.username}
+                        {isMe && <span style={{ fontSize: 10, color: 'var(--accent)', marginLeft: 6, opacity: 0.8 }}>you</span>}
+                      </span>
+                      {r.wildcard_saves > 0 && (
+                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                          🛡 {r.wildcard_saves} saved
+                        </span>
+                      )}
+                    </span>
+
+                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.correct_outcomes || '–'}</span>
+                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.exact_scores || '–'}</span>
+                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.joker_points || '–'}</span>
+
+                    <span style={{
+                      fontFamily: 'var(--font-mono)', fontSize: 22, textAlign: 'right',
+                      color: r.rank === 1 ? 'var(--gold)' : isMe ? 'var(--accent)' : 'var(--text)',
+                    }}>{r.points}</span>
+                  </div>
+                )
+              })}
+            </div>
+
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', marginTop: 20 }}>
+              ✓ correct outcome · 🎯 exact scoreline · ⚡ joker points<br />
+              tiebreaker: 🎯 then ✓ then ⚡ — level on all four is a shared place, and the prizes split
+            </p>
+            <p style={{ textAlign: 'center', marginTop: 12 }}>
+              <Link to="/rules" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                📖 Scoring rules &amp; how it works →
+              </Link>
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

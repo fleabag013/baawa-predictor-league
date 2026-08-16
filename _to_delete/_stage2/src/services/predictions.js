@@ -1,0 +1,305 @@
+import { supabase } from '../lib/supabase'
+
+/**
+ * Data access for predictions, chips and standings.
+ *
+ * ── What is different from the World Cup service, and why ────────────────────
+ *
+ * 1. THE LOCK IS REAL. `isMatchLocked` here is for the UI only — to grey out an
+ *    input and run a countdown. The actual rule lives in an RLS policy against
+ *    `matches.lock_at`, so a late write is refused by the database. In the World
+ *    Cup build the 60-minute lock was enforced *only* in React, which meant a
+ *    devtools console or a stale tab could still write.
+ *
+ * 2. MOVING A CHIP IS ONE STATEMENT. `toggleJoker` used to read
+ *    `jokers/${userId}_${slot}`, decide, then write — a read-then-write race
+ *    with no transaction, so two tabs could both win. Here it is an upsert onto
+ *    a unique constraint: the move either happens or it does not.
+ *
+ * 3. NOTHING IS DENORMALISED. There is no `isJoker` flag on a prediction to
+ *    drift out of step with the chips table; scoring reads chips directly.
+ *
+ * 4. THERE ARE NO SLOTS. Chips are keyed by an integer gameweek, so the
+ *    '3RD' vs 'Final' normalisation that broke four screens has no analogue.
+ */
+
+// ── errors ───────────────────────────────────────────────────────────────────
+
+/** Turn a Postgres error into something a player can act on. */
+function friendly(error, fallback) {
+  if (!error) return null
+  const msg  = error.message ?? ''
+  const code = error.code
+
+  // Both of these arrive as SQLSTATE 42501, but they mean very different things
+  // and must not share a message. Conflating them cost real debugging time: a
+  // missing column GRANT was reported to the player as "that match is locked"
+  // while the countdown on screen said five days.
+  //
+  //   "new row violates row-level security policy" -> the player did something
+  //     the rules forbid: too late, or not entered in that league.
+  //   "permission denied for table ..."            -> a GRANT is wrong. Nothing
+  //     the player did, and nothing they can fix.
+  if (/permission denied/i.test(msg)) {
+    console.error('[predictions] grant problem, not a player error:', msg)
+    return new Error('Something is misconfigured on our side — tell the admin, not your fault.')
+  }
+  if (/row-level security/i.test(msg) || code === '42501') {
+    return new Error('That match is locked — picks close 60 minutes before kickoff.')
+  }
+  // The (league, player, gameweek, match) unique index: joker and wildcard
+  // cannot sit on the same match.
+  if (code === '23505' && /gameweek_match/i.test(msg)) {
+    return new Error('Your joker and wildcard cannot be on the same match.')
+  }
+  if (code === '23505') return new Error('That has already been placed.')
+  // Composite FK: the chip does not belong to that gameweek.
+  if (code === '23503') return new Error('That match is not in this gameweek.')
+  return new Error(fallback ?? msg ?? 'Something went wrong.')
+}
+
+// ── leagues ──────────────────────────────────────────────────────────────────
+
+export async function getLeagues() {
+  const { data, error } = await supabase
+    .from('leagues')
+    .select('id, slug, name, sequence, first_gw, last_gw, status, starts_at, ends_at, entry_fee')
+    .order('sequence')
+  if (error) throw friendly(error, 'Could not load leagues.')
+  return data ?? []
+}
+
+/** The league to show by default: the active one, else the next upcoming one. */
+export async function getCurrentLeague() {
+  const leagues = await getLeagues()
+  return leagues.find(l => l.status === 'active')
+      ?? leagues.find(l => l.status === 'open' || l.status === 'upcoming')
+      ?? leagues[leagues.length - 1]
+      ?? null
+}
+
+export async function getMyEntries() {
+  const { data, error } = await supabase
+    .from('league_entries')
+    .select('league_id, paid, joined_at')
+  if (error) throw friendly(error, 'Could not load your entries.')
+  return data ?? []
+}
+
+export async function joinLeague(leagueId, playerId) {
+  const { error } = await supabase
+    .from('league_entries')
+    .insert({ league_id: leagueId, player_id: playerId })
+  if (error) {
+    if (error.code === '23505') return          // already joined — not an error
+    throw friendly(error, 'Could not join that league. Entries may have closed.')
+  }
+}
+
+// ── matches ──────────────────────────────────────────────────────────────────
+
+/** Every match in a league, with my pick and my chip on it. */
+export async function getLeagueMatches(leagueId) {
+  const { data, error } = await supabase
+    .from('matches')
+    .select('id, external_id, gameweek, home, away, home_logo, away_logo, kickoff, lock_at, home_score, away_score, status')
+    .eq('league_id', leagueId)
+    .order('kickoff')
+  if (error) throw friendly(error, 'Could not load fixtures.')
+  return data ?? []
+}
+
+/**
+ * My predictions across a league.
+ * RLS lets me read my own always, and other players' only after lock — so this
+ * same query is what powers the "everyone's picks" reveal, with no second
+ * endpoint and no way to leak an unlocked pick.
+ */
+export async function getMyPredictions(matchIds, playerId) {
+  if (!matchIds?.length) return {}
+  const { data, error } = await supabase
+    .from('predictions')
+    .select('match_id, home_score, away_score, points')
+    .eq('player_id', playerId)
+    .in('match_id', matchIds)
+  if (error) throw friendly(error, 'Could not load your picks.')
+  return Object.fromEntries((data ?? []).map(p => [p.match_id, p]))
+}
+
+/** Everyone's picks on matches that have locked. Returns {} for unlocked ones. */
+export async function getRevealedPicks(matchIds) {
+  if (!matchIds?.length) return {}
+  const { data, error } = await supabase
+    .from('match_picks')
+    .select('match_id, username, home_score, away_score, chip, points')
+    .in('match_id', matchIds)
+  if (error) throw friendly(error, 'Could not load picks.')
+  const byMatch = {}
+  for (const row of data ?? []) (byMatch[row.match_id] ??= []).push(row)
+  return byMatch
+}
+
+export async function getMyChips(leagueId, playerId) {
+  const { data, error } = await supabase
+    .from('chips')
+    .select('id, gameweek, kind, match_id')
+    .eq('league_id', leagueId)
+    .eq('player_id', playerId)
+  if (error) throw friendly(error, 'Could not load your chips.')
+  // { [gameweek]: { joker: matchId, wildcard: matchId } }
+  const byGw = {}
+  for (const c of data ?? []) {
+    ;(byGw[c.gameweek] ??= {})[c.kind] = c.match_id
+  }
+  return byGw
+}
+
+// ── writes ───────────────────────────────────────────────────────────────────
+
+export async function savePrediction({ matchId, playerId, homeScore, awayScore }) {
+  const h = Number(homeScore)
+  const a = Number(awayScore)
+  if (!Number.isInteger(h) || !Number.isInteger(a) || h < 0 || a < 0 || h > 99 || a > 99) {
+    throw new Error('Enter a score between 0 and 99 for both teams.')
+  }
+  const { error } = await supabase
+    .from('predictions')
+    .upsert(
+      { match_id: matchId, player_id: playerId, home_score: h, away_score: a },
+      { onConflict: 'match_id,player_id' }
+    )
+  if (error) throw friendly(error, 'Could not save your pick.')
+}
+
+/**
+ * Place or move a chip. One upsert — the unique constraint on
+ * (league_id, player_id, gameweek, kind) means placing it somewhere new moves it
+ * off the old match atomically, with no read-then-write window.
+ */
+export async function placeChip({ leagueId, playerId, gameweek, kind, matchId }) {
+  const { error } = await supabase
+    .from('chips')
+    .upsert(
+      { league_id: leagueId, player_id: playerId, gameweek, kind, match_id: matchId },
+      { onConflict: 'league_id,player_id,gameweek,kind' }
+    )
+  if (error) throw friendly(error, `Could not place your ${kind}.`)
+}
+
+export async function clearChip({ leagueId, playerId, gameweek, kind }) {
+  const { error } = await supabase
+    .from('chips')
+    .delete()
+    .match({ league_id: leagueId, player_id: playerId, gameweek, kind })
+  if (error) throw friendly(error, `Could not remove your ${kind}.`)
+}
+
+// ── standings ────────────────────────────────────────────────────────────────
+
+/**
+ * Server-computed. The World Cup recomputed standings in the browser and cached
+ * the result back into `cache/leaderboard` from the client — so the leaderboard
+ * was only as correct as whoever loaded it last.
+ */
+export async function getStandings(leagueId) {
+  const { data, error } = await supabase
+    .from('standings')
+    .select('player_id, username, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering')
+    .eq('league_id', leagueId)
+    .order('ordering')
+  if (error) throw friendly(error, 'Could not load the leaderboard.')
+  return data ?? []
+}
+
+export async function getPlayerHistory(playerId) {
+  const { data, error } = await supabase
+    .from('player_history')
+    .select('league_id, slug, league_name, sequence, points, rank, exact_scores, correct_outcomes, ends_at')
+    .eq('player_id', playerId)
+    .order('sequence')
+  if (error) throw friendly(error, 'Could not load history.')
+  return data ?? []
+}
+
+// ── time helpers ─────────────────────────────────────────────────────────────
+
+export const LOCK_MINUTES = 60
+
+/** Cosmetic only — the database enforces the real thing. */
+export function isMatchLocked(match, now = Date.now()) {
+  return new Date(match.lock_at).getTime() <= now
+}
+
+export function msUntilLock(match, now = Date.now()) {
+  return new Date(match.lock_at).getTime() - now
+}
+
+export function isFinished(match) {
+  return match.status === 'finished'
+}
+
+/** "2d 3h" / "3h 12m" / "4m 09s" — seconds only inside the final hour. */
+export function formatCountdown(ms) {
+  if (ms <= 0) return null
+  const s = Math.floor(ms / 1000)
+  const d = Math.floor(s / 86400)
+  const h = Math.floor((s % 86400) / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  if (d > 0) return `${d}d ${h}h`
+  if (h > 0) return `${h}h ${m}m`
+  return `${m}m ${String(sec).padStart(2, '0')}s`
+}
+
+/** What a single pick is worth, given the chip on it. Mirrors recalculate_scores()
+ *  exactly — used for tooltips and the "what could this be worth" hint. Never for
+ *  storing anything: points come from the database. */
+export function potentialPoints(chip) {
+  if (chip === 'joker')    return { outcome: 6, exact: 10, wrong: 0 }
+  if (chip === 'wildcard') return { outcome: 3, exact: 5,  wrong: 2 }
+  return { outcome: 3, exact: 5, wrong: 0 }
+}
+
+/**
+ * A player's gameweek-by-gameweek breakdown for one league: what they picked,
+ * what happened, what it scored, and which chip was on it.
+ *
+ * Uses `match_picks`, which is guarded by `lock_at <= now()`, so this can never
+ * expose an unlocked pick even when you are looking at somebody else's profile.
+ * Your own unlocked picks come from `predictions` separately.
+ */
+export async function getPlayerBreakdown(leagueId, username) {
+  const { data, error } = await supabase
+    .from('match_picks')
+    .select('match_id, gameweek, home, away, kickoff, username, home_score, away_score, chip, points')
+    .eq('league_id', leagueId)
+    .eq('username', username)
+    .order('kickoff')
+  if (error) throw friendly(error, 'Could not load the breakdown.')
+
+  const byGw = {}
+  for (const row of data ?? []) (byGw[row.gameweek] ??= []).push(row)
+  return byGw
+}
+
+/** Final results of a match, for showing alongside a pick. */
+export async function getMatchResults(matchIds) {
+  if (!matchIds?.length) return {}
+  const { data, error } = await supabase
+    .from('matches')
+    .select('id, home_score, away_score, status')
+    .in('id', matchIds)
+  if (error) throw friendly(error, 'Could not load results.')
+  return Object.fromEntries((data ?? []).map(m => [m.id, m]))
+}
+
+/** How many picks you still owe, per gameweek. Counts only. */
+export async function getMyPickStatus(leagueId) {
+  const { data, error } = await supabase
+    .from('pick_status')
+    .select('gameweek, matches, picks_made, picks_left')
+    .eq('league_id', leagueId)
+    .order('gameweek')
+  if (error) throw friendly(error, 'Could not load your pick status.')
+  return data ?? []
+}

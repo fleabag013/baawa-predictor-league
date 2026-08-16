@@ -1,0 +1,125 @@
+import { supabase } from '../lib/supabase'
+
+/**
+ * Username + 6-digit PIN, implemented on top of Supabase Auth.
+ *
+ * Players see the same login they had in the World Cup app. Underneath it is an
+ * ordinary email/password account: the email is synthesised from the username
+ * and the PIN is the password.
+ *
+ * Why not a `pin_hash` column, as the handoff doc proposed? Because a custom PIN
+ * table means no `auth.uid()`, and without `auth.uid()` no RLS policy can say
+ * "this row is mine". Every write would go back through a service-role Vercel
+ * endpoint — exactly the architecture this rebuild exists to delete. This way
+ * the casual UX survives and the database can defend itself.
+ *
+ * What this also fixes: the World Cup stored the six digits in PLAINTEXT on the
+ * user document (`addDoc(users, { ..., pin, ... })`), readable by anyone who
+ * could read the collection and visible in the admin panel. Here the PIN is
+ * bcrypt-hashed inside auth.users and nobody can read it back, admin included.
+ *
+ * ── Supabase project settings this depends on ────────────────────────────────
+ *  * Email confirmation MUST be disabled (Auth → Providers → Email). These
+ *    addresses are synthetic and no confirmation mail can ever be delivered.
+ *  * Leave rate limiting ON. A 6-digit PIN is only a million combinations; the
+ *    rate limiter is what makes that acceptable for a friends' league.
+ */
+
+const EMAIL_DOMAIN = 'bpl.internal'
+
+/** The address a NEW account is created with. Only used at signup — sign-in
+ *  looks the real address up, so a later rename cannot strand anyone. */
+function newAccountEmail(username) {
+  return `${username.trim().toLowerCase()}@${EMAIL_DOMAIN}`
+}
+
+const PIN_RE      = /^\d{6}$/
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/
+
+/**
+ * Is this username free? Callable before any session exists.
+ * Backed by a SECURITY DEFINER function, because an anonymous visitor cannot
+ * read the players table (and should not be able to enumerate it).
+ */
+export async function isUsernameAvailable(username) {
+  const { data, error } = await supabase.rpc('username_available', {
+    p_username: username.trim(),
+  })
+  if (error) throw new Error('Could not check that username — please try again.')
+  return data === true
+}
+
+export async function signUp({ username, fullName, pin }) {
+  const name = username.trim()
+  if (!USERNAME_RE.test(name)) {
+    throw new Error('Username must be 3-20 letters, numbers or underscores.')
+  }
+  if (!PIN_RE.test(pin)) throw new Error('Your PIN must be 6 digits.')
+
+  const { data, error } = await supabase.auth.signUp({
+    email:    newAccountEmail(name),
+    password: pin,
+    options: { data: { username: name, full_name: fullName?.trim() ?? null } },
+  })
+
+  if (error) {
+    // The players trigger raises a friendly message on a duplicate username, and
+    // rolls the auth user back with it, so there is never an orphaned login.
+    if (/already taken/i.test(error.message)) throw new Error('That username is already taken.')
+    if (/already registered/i.test(error.message)) throw new Error('That username is already taken.')
+    throw new Error(error.message)
+  }
+  return data.user
+}
+
+export async function signIn({ username, pin }) {
+  // Resolve the username to whatever address the account was actually created
+  // with, rather than deriving it. Deriving it broke the moment somebody renamed
+  // themselves: the players row moved, the auth email did not, and they were
+  // locked out with a message blaming their PIN.
+  const { data: email, error: lookupError } = await supabase.rpc('login_email', {
+    p_username: username,
+  })
+
+  // An unknown username and a wrong PIN must be indistinguishable, or the login
+  // form becomes an account oracle for anyone brute-forcing six digits.
+  if (lookupError || !email) throw new Error('Wrong username or PIN.')
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: pin })
+  if (error) throw new Error('Wrong username or PIN.')
+  return data.user
+}
+
+/** Change your display handle. Safe now that sign-in resolves the address
+ *  instead of deriving it — nothing else has to move with it. */
+export async function changeUsername(playerId, next) {
+  const name = next.trim()
+  if (!USERNAME_RE.test(name)) {
+    throw new Error('Username must be 3-20 letters, numbers or underscores.')
+  }
+  if (!(await isUsernameAvailable(name))) throw new Error('That username is already taken.')
+  const { error } = await supabase.from('players').update({ username: name }).eq('id', playerId)
+  if (error) {
+    if (error.code === '23505') throw new Error('That username is already taken.')
+    throw new Error(error.message)
+  }
+}
+
+export async function setTagline(playerId, tagline) {
+  const t = (tagline ?? '').trim().slice(0, 120)
+  const { error } = await supabase.from('players').update({ tagline: t || null }).eq('id', playerId)
+  if (error) throw new Error(error.message)
+}
+
+export async function signOut() {
+  const { error } = await supabase.auth.signOut()
+  if (error) throw new Error(error.message)
+}
+
+/** Changing your own PIN. The admin cannot read a PIN any more, only reset one
+ *  (via a service-role password update in an api/ route). */
+export async function changePin({ newPin }) {
+  if (!PIN_RE.test(newPin)) throw new Error('Your PIN must be 6 digits.')
+  const { error } = await supabase.auth.updateUser({ password: newPin })
+  if (error) throw new Error(error.message)
+}
