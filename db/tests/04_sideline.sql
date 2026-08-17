@@ -58,8 +58,12 @@ begin
   raise notice 'ok   11c re-run -> no double post';
 
   select payload into sheet from sideline_messages where kind='picks' and match_id = m_locked;
-  assert jsonb_array_length(sheet->'picks') = 3,
-    format('11d FAILED: sheet has %s rows, expected 3 (all paid entrants)',
+  -- Every PAID entrant of the league appears, so the count depends on what
+  -- earlier suites left behind. Assert the intent: this suite's three players
+  -- are all on the sheet, including the one who never picked.
+  assert (select count(*) from jsonb_array_elements(sheet->'picks') p
+           where p->>'username' in ('nour','omar','zaid')) = 3,
+    format('11d FAILED: this suite''s three players are not all on the sheet (%s rows total)',
            jsonb_array_length(sheet->'picks'));
 
   select p into row_zaid from jsonb_array_elements(sheet->'picks') p
@@ -76,9 +80,13 @@ begin
     '11e FAILED: scoreline wrong in the sheet';
   raise notice 'ok   11e joker marked and scoreline carried';
 
-  -- alphabetical, as the World Cup sheet was
-  assert (sheet->'picks'->0->>'username') = 'nour'
-     and (sheet->'picks'->2->>'username') = 'zaid',
+  -- alphabetical, as the World Cup sheet was. Checked as a property so it holds
+  -- however many entrants the league happens to have.
+  assert (select bool_and(a <= b) from (
+            select p->>'username' as a,
+                   lead(p->>'username') over (order by ord) as b
+              from jsonb_array_elements(sheet->'picks') with ordinality t(p, ord)
+          ) q where b is not null),
     '11f FAILED: sheet not sorted by username';
   raise notice 'ok   11f sorted by username';
 

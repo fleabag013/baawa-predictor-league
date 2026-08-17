@@ -33,6 +33,9 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState(null)
+  // Whether this player has a PAID entry anywhere. The database enforces the
+  // same rule on every write; this only decides what to show.
+  const [hasPaid, setHasPaid] = useState(null)   // null = not yet known
 
   // Guards against a slow in-flight profile fetch resolving after a newer one
   // and overwriting it with stale data.
@@ -58,7 +61,7 @@ export function AuthProvider({ children }) {
   // Load the player profile whenever the signed-in user changes.
   useEffect(() => {
     const userId = session?.user?.id
-    if (!userId) { setProfile(null); setProfileError(null); return }
+    if (!userId) { setProfile(null); setProfileError(null); setHasPaid(null); return }
 
     const myFetch = ++fetchIdRef.current
     let active = true
@@ -81,8 +84,21 @@ export function AuthProvider({ children }) {
         setProfile(data ?? null)
       })
 
+    supabase.rpc('has_paid_entry').then(({ data, error }) => {
+      if (!active || myFetch !== fetchIdRef.current) return
+      // On error, assume UNPAID. Failing closed is right here: showing the gate
+      // to someone who has paid is a moment's annoyance, while letting an unpaid
+      // player in is a dispute about the pot.
+      setHasPaid(error ? false : data === true)
+    })
+
     return () => { active = false }
   }, [session?.user?.id])
+
+  async function refreshPaid() {
+    const { data, error } = await supabase.rpc('has_paid_entry')
+    setHasPaid(error ? false : data === true)
+  }
 
   async function refreshProfile() {
     const userId = session?.user?.id
@@ -101,9 +117,11 @@ export function AuthProvider({ children }) {
     profile,
     username: profile?.username ?? null,
     isAdmin:  profile?.is_admin === true,
+    hasPaid,
     loading,
     profileError,
     refreshProfile,
+    refreshPaid,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

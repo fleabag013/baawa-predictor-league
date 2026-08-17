@@ -18,7 +18,7 @@ import {
  */
 export default function Dashboard() {
   const nav = useNavigate()
-  const { user, profile, profileError } = useAuth()
+  const { user, profile, profileError, hasPaid, isAdmin } = useAuth()
 
   // Hydrate from the last visit so the page paints immediately instead of
   // showing a spinner on every navigation. The cached copy is replaced the
@@ -124,6 +124,31 @@ export default function Dashboard() {
               Join this league
             </button>
           </Panel>
+        ) : (!hasPaid && !isAdmin) ? (
+          <>
+            <Panel>
+              <Empty glyph="🔒" title="Pay to play"
+                body={`Entry is ₹${league.entry_fee}. Until the admin marks you paid you can see the leaderboard and the rules, but you cannot make picks.`} />
+              <Link className="btn btn-primary" to="/payment"
+                style={{ display: 'block', textAlign: 'center', marginTop: 14 }}>
+                How to pay →
+              </Link>
+            </Panel>
+
+            <div style={{ marginTop: 12 }}>
+              <NavRow to="/leaderboard" glyph="📊" title="Leaderboard"
+                sub="Standings and the prize pool — open to everyone" />
+              <NavRow to="/rules" glyph="📖" title="Rules"
+                sub="Scoring, chips, tiebreaks & prizes" />
+            </div>
+
+            <div style={{ textAlign: 'center', marginTop: 26 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', letterSpacing: '.04em', marginBottom: 12 }}>
+                BPL 2026-27 · Baawa Predictor League
+              </div>
+              <ThemeToggle />
+            </div>
+          </>
         ) : (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 14 }}>

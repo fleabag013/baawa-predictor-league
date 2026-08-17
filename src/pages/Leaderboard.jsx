@@ -193,6 +193,13 @@ export default function Leaderboard() {
                         {r.username}
                         {isMe && <span style={{ fontSize: 10, color: 'var(--accent)', marginLeft: 6, opacity: 0.8 }}>you</span>}
                       </span>
+                      {r.full_name && (
+                        <span style={{
+                          display: 'block', fontSize: 10, color: 'var(--text-muted)',
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          marginTop: 1,
+                        }}>{r.full_name}</span>
+                      )}
                       {r.wildcard_saves > 0 && (
                         <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
                           🛡 {r.wildcard_saves} saved

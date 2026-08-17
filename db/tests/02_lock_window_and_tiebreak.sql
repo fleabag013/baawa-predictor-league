@@ -106,8 +106,8 @@ begin
     ('aaaaaaaa-0000-0000-0000-000000000001','a@x','{"username":"alpha"}'),
     ('bbbbbbbb-0000-0000-0000-000000000002','b@x','{"username":"bravo"}'),
     ('cccccccc-0000-0000-0000-000000000003','c@x','{"username":"charlie"}');
-  insert into league_entries (league_id, player_id)
-    select 2, id from players where username in ('alpha','bravo','charlie');
+  insert into league_entries (league_id, player_id, paid)
+    select 2, id, true from players where username in ('alpha','bravo','charlie');
   -- put them in league 2 to keep league 1's earlier assertions intact
   update matches set league_id = 2 where external_id in ('tb1','tb2','tb3','tb4');
 

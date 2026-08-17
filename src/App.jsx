@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
+import PaidRoute from './components/PaidRoute'
 import FAQBot from './components/FAQBot'
 import AppFooter from './components/AppFooter'
 import Landing from './pages/Landing'
@@ -30,13 +31,16 @@ export default function App() {
 
           <Route path="/payment"     element={<ProtectedRoute><Payment /></ProtectedRoute>} />
           <Route path="/dashboard"   element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/predictions" element={<ProtectedRoute><Predictions /></ProtectedRoute>} />
-          <Route path="/picks-left"  element={<ProtectedRoute><PicksLeft /></ProtectedRoute>} />
+          {/* Open to any signed-in player, paid or not — see the table, read the rules. */}
           <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
-          <Route path="/fixtures"    element={<ProtectedRoute><Matches /></ProtectedRoute>} />
-          <Route path="/sidelines"   element={<ProtectedRoute><Sidelines /></ProtectedRoute>} />
-          <Route path="/player/:playerId" element={<ProtectedRoute><PlayerProfile /></ProtectedRoute>} />
-          <Route path="/history/:leagueId/:username" element={<ProtectedRoute><PointsHistory /></ProtectedRoute>} />
+
+          {/* Behind the payment gate. */}
+          <Route path="/predictions" element={<PaidRoute><Predictions /></PaidRoute>} />
+          <Route path="/picks-left"  element={<PaidRoute><PicksLeft /></PaidRoute>} />
+          <Route path="/fixtures"    element={<PaidRoute><Matches /></PaidRoute>} />
+          <Route path="/sidelines"   element={<PaidRoute><Sidelines /></PaidRoute>} />
+          <Route path="/player/:playerId" element={<PaidRoute><PlayerProfile /></PaidRoute>} />
+          <Route path="/history/:leagueId/:username" element={<PaidRoute><PointsHistory /></PaidRoute>} />
           <Route path="/admin"       element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />

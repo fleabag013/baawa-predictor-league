@@ -14,7 +14,7 @@ const session = {
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const ctx = await b.newContext()
 await ctx.addInitScript(([key, value]) => {
-  try { window.localStorage.setItem(key, value) } catch {}
+  try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
 }, ['sb-placeholder-auth-token', JSON.stringify(session)])
 
 const page = await ctx.newPage()

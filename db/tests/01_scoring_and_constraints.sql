@@ -8,8 +8,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('22222222-2222-2222-2222-222222222222','rival@bpl.internal',   '{"username":"rival"}'),
   ('33333333-3333-3333-3333-333333333333','lurker@bpl.internal',  '{"username":"lurker"}');
 
-insert into league_entries (league_id, player_id)
-select 1, id from players;
+-- paid = true: since migration 0011 an unpaid entry cannot write predictions.
+insert into league_entries (league_id, player_id, paid)
+select 1, id, true from players;
 
 -- GW1 kicked off in the past and is finished; GW2 likewise; GW3 is in the future.
 insert into matches (league_id, external_id, gameweek, home, away, kickoff, home_score, away_score, status) values

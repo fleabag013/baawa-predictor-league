@@ -204,7 +204,7 @@ export async function clearChip({ leagueId, playerId, gameweek, kind }) {
 export async function getStandings(leagueId) {
   const { data, error } = await supabase
     .from('standings')
-    .select('player_id, username, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering')
+    .select('player_id, username, full_name, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering')
     .eq('league_id', leagueId)
     .order('ordering')
   if (error) throw friendly(error, 'Could not load the leaderboard.')
