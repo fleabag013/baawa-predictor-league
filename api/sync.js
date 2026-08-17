@@ -26,11 +26,44 @@
 import { createClient } from '@supabase/supabase-js'
 import { fetchFixtures, toRows } from './_fixtures.js'
 import { fetchEspnResults } from './_espn.js'
+import { sendAnnouncements, telegramConfigured } from './_telegram.js'
 
 function requireEnv(name) {
   const v = process.env[name]
   if (!v) throw new Error(`${name} env var missing`)
   return v
+}
+
+/**
+ * Safety net for the Telegram announcements.
+ *
+ * /api/notify normally sends these the instant they happen. But that call is
+ * made by the player's browser, and a browser that is closed, offline or
+ * killed mid-signup never makes it — in which case the row sits unclaimed and
+ * the admin never hears about a new player. This picks those up.
+ *
+ * It runs on BOTH sync paths, including the one where football-data is down: a
+ * signup has nothing to do with whether the fixture feed is reachable, and
+ * tying the two together would mean an outage at the wrong moment swallows the
+ * notification permanently.
+ *
+ * Never throws. A Telegram problem must not fail the sync.
+ */
+async function flushAnnouncements(supabase) {
+  if (!telegramConfigured()) return null
+  try {
+    const { data, error } = await supabase.rpc('claim_announcements')
+    if (error) {
+      console.error('[sync] announcement claim failed:', error.message)
+      return null
+    }
+    const result = await sendAnnouncements(data)
+    if (result.sent) console.log(`[sync] announced ${result.sent} event(s) the browser missed`)
+    return result
+  } catch (err) {
+    console.warn('[sync] announcement flush threw:', err.message)
+    return null
+  }
 }
 
 // ── handler ───────────────────────────────────────────────────────────────────
@@ -83,10 +116,13 @@ export default async function handler(req, res) {
       console.error('[sync] sync_all failed after fetch failure:', error.message)
       return res.status(502).json({ error: err.message, dbError: error.message })
     }
+    const announced = await flushAnnouncements(supabase)
+
     return res.status(err.retryable ? 429 : 502).json({
       error: err.message,
       ranWithoutFeed: true,
       espnFallback: espn,
+      announced,
       ...data,
     })
   }
@@ -106,6 +142,8 @@ export default async function handler(req, res) {
     console.warn(`[sync] ${data.unmatched_gameweek} fixtures matched no league range`)
   }
 
+  const announced = await flushAnnouncements(supabase)
+
   console.log('[sync] ok', JSON.stringify(data), `${Date.now() - started}ms`)
-  return res.status(200).json({ ok: true, ms: Date.now() - started, ...data })
+  return res.status(200).json({ ok: true, ms: Date.now() - started, announced, ...data })
 }

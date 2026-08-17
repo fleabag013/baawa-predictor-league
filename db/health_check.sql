@@ -1,0 +1,114 @@
+-- =============================================================================
+-- Baawa Predictor League — one-shot health check.
+-- Paste the whole thing into the Supabase SQL editor and run it.
+-- Every row should say OK. Anything that says CHECK is the thing to fix.
+-- Read-only: it changes nothing.
+-- =============================================================================
+with checks as (
+
+  -- 1. Is migration 0011 (payment gate + names) actually applied?
+  select 1 as n, 'migration 0011 — payment gate' as item,
+         case when to_regprocedure('has_paid_entry()') is not null
+               and exists (select 1 from information_schema.columns
+                            where table_name='standings' and column_name='full_name')
+              then 'OK' else 'CHECK — run db/migrations/0011_payment_gate_and_names.sql' end as verdict
+
+  -- 2. Is migration 0012 (ESPN fallback) applied?
+  union all select 2, 'migration 0012 — ESPN fallback',
+         case when to_regprocedure('sync_espn_scores(jsonb)') is not null
+               and to_regclass('team_aliases') is not null
+              then 'OK' else 'CHECK — run db/migrations/0012_espn_score_fallback.sql' end
+
+  -- 3. Fixtures loaded. 380 matches is a full Premier League season.
+  union all select 3, 'fixtures loaded',
+         case when (select count(*) from matches) = 380
+              then 'OK — 380 fixtures'
+              else 'CHECK — ' || (select count(*) from matches) || ' fixtures, expected 380' end
+
+  -- 4. The six league windows must cover gameweeks 1-38 exactly once each.
+  --    A gap or an overlap here is what silently loses fixtures.
+  union all select 4, 'league windows cover GW1-38',
+         case when (select count(*) from generate_series(1,38) g
+                     where (select count(*) from leagues l
+                             where g between l.first_gw and l.last_gw) <> 1) = 0
+              then 'OK — six windows, no gaps, no overlaps'
+              else 'CHECK — ' || (select string_agg(g::text, ', ')
+                                    from generate_series(1,38) g
+                                   where (select count(*) from leagues l
+                                           where g between l.first_gw and l.last_gw) <> 1)
+                   || ' covered by no league, or by more than one' end
+
+  -- 5. Has the cron run recently? Every sync rewrites all 380 rows, so this is
+  --    the timestamp of the last successful tick.
+  union all select 5, 'last sync',
+         case when (select max(updated_at) from matches) is null
+                then 'CHECK — nothing has ever synced'
+              when (select max(updated_at) from matches) > now() - interval '45 minutes'
+                then 'OK — ' || to_char((select max(updated_at) from matches)
+                                          at time zone 'Asia/Kolkata', 'DD Mon HH24:MI') || ' IST'
+              else 'CHECK — last sync ' || to_char((select max(updated_at) from matches)
+                                          at time zone 'Asia/Kolkata', 'DD Mon HH24:MI')
+                   || ' IST. Is the cron-job.org job firing?' end
+
+  -- 6. Entry fee set on the league that is running or about to run.
+  union all select 6, 'entry fee',
+         coalesce((select case when entry_fee > 0
+                          then 'OK — ' || entry_fee || ' on ' || name
+                          else 'CHECK — entry fee is 0 on ' || name end
+                     from leagues
+                    where status in ('active','open','upcoming')
+                    order by sequence limit 1),
+                  'CHECK — no active or upcoming league')
+
+  -- 7. UPI details, or nobody can pay.
+  union all select 7, 'UPI details',
+         case when (select upi_id from settings) is not null
+               and (select upi_name from settings) is not null
+              then 'OK — ' || (select upi_id from settings)
+              else 'CHECK — upi_id / upi_name empty in settings' end
+
+  -- 8. At least one admin, and who.
+  union all select 8, 'admins',
+         case when (select count(*) from players where is_admin) > 0
+              then 'OK — ' || (select string_agg(username, ', ' order by username)
+                                 from players where is_admin)
+              else 'CHECK — no admin, nobody can mark anyone paid' end
+
+  -- 9. Who still cannot play. An unpaid entry is refused every write.
+  union all select 9, 'unpaid entries',
+         coalesce((select case
+                     when count(*) = 0
+                       then 'CHECK — nobody has entered the current league yet'
+                     when count(*) filter (where not le.paid) = 0
+                       then 'OK — all ' || count(*) || ' entrants marked paid'
+                     else 'CHECK — ' || count(*) filter (where not le.paid)
+                          || ' of ' || count(*) || ' entrants unpaid: '
+                          || string_agg(p.username, ', ') filter (where not le.paid) end
+                     from league_entries le
+                     join players p on p.id = le.player_id
+                    where le.league_id = (select id from leagues
+                                           where status in ('active','open','upcoming')
+                                           order by sequence limit 1)),
+                  'CHECK — no active or upcoming league')
+
+  -- 10. Telegram announcements: migration applied, and nothing stuck.
+  --     A backlog means Vercel cannot reach the bot — usually TELEGRAM_BOT_TOKEN
+  --     or TELEGRAM_CHAT_ID unset, or a token revoked in BotFather.
+  union all select 10, 'telegram announcements',
+         case when to_regprocedure('claim_announcements()') is null
+                then 'CHECK — run db/migrations/0013_announcements.sql'
+              when (select count(*) from players where announced_at is null)
+                 + (select count(*) from league_entries where paid and paid_announced_at is null) = 0
+                then 'OK — nothing waiting to be announced'
+              else 'CHECK — '
+                   || (select count(*) from players where announced_at is null) || ' signup(s) and '
+                   || (select count(*) from league_entries where paid and paid_announced_at is null)
+                   || ' payment(s) unannounced. Is the bot reachable from Vercel?' end
+
+  -- 11. Team aliases seeded, so ESPN's shortened club names resolve.
+  union all select 11, 'team aliases',
+         case when (select count(*) from team_aliases) >= 20
+              then 'OK — ' || (select count(*) from team_aliases) || ' aliases'
+              else 'CHECK — only ' || (select count(*) from team_aliases) || ' aliases seeded' end
+)
+select item, verdict from checks order by n;

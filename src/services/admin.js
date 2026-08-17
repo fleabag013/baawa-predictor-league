@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { flushNotifications } from './notify'
 
 /**
  * Admin actions.
@@ -44,6 +45,10 @@ export async function listEntries(leagueId) {
 export async function setPaid(entryId, paid) {
   const { error } = await supabase.from('league_entries').update({ paid }).eq('id', entryId)
   if (error) throw fail(error, 'update payment')
+  // Only a payment is worth announcing. Un-ticking somebody is a correction,
+  // and the database will not re-announce them when they are ticked again —
+  // paid_announced_at is already set from the first time.
+  if (paid) flushNotifications()
 }
 
 export async function setAdmin(playerId, isAdmin) {

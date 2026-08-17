@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import PinInput from '../components/PinInput'
 import BaawaLogo from '../components/BaawaLogo'
 import { signUp, isUsernameAvailable } from '../services/auth'
+import { flushNotifications } from '../services/notify'
 
 /** Same four-step flow as the World Cup signup: username → full name → PIN →
  *  confirm PIN. The availability check is advisory here; the real guarantee is
@@ -48,6 +49,10 @@ export default function Signup() {
     setBusy(true); setError('')
     try {
       await signUp({ username, fullName, pin })
+      // Tells the server there is something to announce; carries no payload and
+      // is never awaited, so a slow or blocked request cannot delay the
+      // redirect. If it is lost, the 15-minute sync sends it instead.
+      flushNotifications()
       nav('/dashboard')
     } catch (err) {
       setError(err.message)
