@@ -25,28 +25,45 @@ import { supabase } from '../lib/supabase'
 
 // ── errors ───────────────────────────────────────────────────────────────────
 
-/** Turn a Postgres error into something a player can act on. */
+const LOCKED_MSG    = 'That match is locked — picks close 60 minutes before kickoff.'
+const MISCONFIG_MSG = 'Something is misconfigured on our side — tell the admin, not your fault.'
+const UNPAID_MSG    = 'You are not marked paid yet, so your picks cannot be saved. '
+                    + 'Ask the admin to tick you off, then try again.'
+
+/**
+ * Turn a Postgres error into something a player can act on.
+ *
+ * SQLSTATE 42501 is the awkward one: THREE different situations arrive under it,
+ * and telling a player the wrong one wastes their evening.
+ *
+ *   "permission denied for table ..."             a GRANT is wrong. Nothing the
+ *                                                 player did, nothing they can fix.
+ *   "new row violates row-level security policy"  either the pick is too late,
+ *                                                 OR they are not marked paid.
+ *
+ * The first is separated by its message text. The last two are genuinely
+ * indistinguishable from the error alone — see friendlyWrite().
+ */
 function friendly(error, fallback) {
   if (!error) return null
   const msg  = error.message ?? ''
   const code = error.code
 
-  // Both of these arrive as SQLSTATE 42501, but they mean very different things
-  // and must not share a message. Conflating them cost real debugging time: a
-  // missing column GRANT was reported to the player as "that match is locked"
-  // while the countdown on screen said five days.
-  //
-  //   "new row violates row-level security policy" -> the player did something
-  //     the rules forbid: too late, or not entered in that league.
-  //   "permission denied for table ..."            -> a GRANT is wrong. Nothing
-  //     the player did, and nothing they can fix.
   if (/permission denied/i.test(msg)) {
     console.error('[predictions] grant problem, not a player error:', msg)
-    return new Error('Something is misconfigured on our side — tell the admin, not your fault.')
+    return new Error(MISCONFIG_MSG)
   }
   if (/row-level security/i.test(msg) || code === '42501') {
-    return new Error('That match is locked — picks close 60 minutes before kickoff.')
+    return new Error(LOCKED_MSG)
   }
+  return otherViolations(error, fallback)
+}
+
+/** Constraint violations that are not about permission at all. */
+function otherViolations(error, fallback) {
+  const msg  = error.message ?? ''
+  const code = error.code
+
   // The (league, player, gameweek, match) unique index: joker and wildcard
   // cannot sit on the same match.
   if (code === '23505' && /gameweek_match/i.test(msg)) {
@@ -56,6 +73,45 @@ function friendly(error, fallback) {
   // Composite FK: the chip does not belong to that gameweek.
   if (code === '23503') return new Error('That match is not in this gameweek.')
   return new Error(fallback ?? msg ?? 'Something went wrong.')
+}
+
+/**
+ * friendly(), for the two WRITES the payment gate can refuse.
+ *
+ * Since migration 0011 an unpaid entry cannot save a prediction or place a chip,
+ * and Postgres reports that with exactly the same SQLSTATE and message as a pick
+ * submitted after the lock. One code, two unrelated causes.
+ *
+ * That ambiguity had a real victim: admins bypass the route gate deliberately —
+ * otherwise an admin who had not been ticked paid could never reach the panel to
+ * tick themselves — so an unpaid admin reaches the pick screen, gets refused by
+ * RLS, and was told "that match is locked" about a match five days away.
+ *
+ * Postgres will not say which policy refused, so we ask the other question
+ * outright. One extra round trip, and only ever on a failure.
+ */
+async function friendlyWrite(error, fallback) {
+  if (!error) return null
+  const msg  = error.message ?? ''
+  const code = error.code
+
+  if (/permission denied/i.test(msg)) {
+    console.error('[predictions] grant problem, not a player error:', msg)
+    return new Error(MISCONFIG_MSG)
+  }
+
+  if (/row-level security/i.test(msg) || code === '42501') {
+    try {
+      const { data } = await supabase.rpc('has_paid_entry')
+      if (data !== true) return new Error(UNPAID_MSG)
+    } catch {
+      // Cannot tell. Fall through to the lock message: it is the likelier of the
+      // two, and it is the one a paid player needs to read.
+    }
+    return new Error(LOCKED_MSG)
+  }
+
+  return otherViolations(error, fallback)
 }
 
 // ── leagues ──────────────────────────────────────────────────────────────────
@@ -188,7 +244,7 @@ export async function savePrediction({ matchId, playerId, homeScore, awayScore }
       { match_id: matchId, player_id: playerId, home_score: h, away_score: a },
       { onConflict: 'match_id,player_id' }
     )
-  if (error) throw friendly(error, 'Could not save your pick.')
+  if (error) throw await friendlyWrite(error, 'Could not save your pick.')
 }
 
 /**
@@ -203,7 +259,7 @@ export async function placeChip({ leagueId, playerId, gameweek, kind, matchId })
       { league_id: leagueId, player_id: playerId, gameweek, kind, match_id: matchId },
       { onConflict: 'league_id,player_id,gameweek,kind' }
     )
-  if (error) throw friendly(error, `Could not place your ${kind}.`)
+  if (error) throw await friendlyWrite(error, `Could not place your ${kind}.`)
 }
 
 export async function clearChip({ leagueId, playerId, gameweek, kind }) {
