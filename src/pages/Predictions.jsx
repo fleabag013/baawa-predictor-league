@@ -9,6 +9,7 @@ import {
   savePrediction, placeChip, clearChip,
   isMatchLocked, isFinished, msUntilLock,
 } from '../services/predictions'
+import { pickActiveGameweek } from '../utils/gameweek'
 
 /**
  * Score entry for one gameweek at a time.
@@ -361,19 +362,3 @@ function EmptyCard({ glyph, title, body }) {
  * one unparseable `lock_at` silently dropped you at the end of the league —
  * exactly the symptom seen on first load.
  */
-function pickActiveGameweek(matches) {
-  if (!matches?.length) return 1
-  const now = Date.now()
-
-  const unlocked = matches.filter(m => {
-    const t = new Date(m.lock_at ?? m.kickoff).getTime()
-    return Number.isFinite(t) && t > now
-  })
-
-  const source = unlocked.length ? unlocked : matches
-  const lowest = source.reduce(
-    (min, m) => (Number.isFinite(m.gameweek) ? Math.min(min, m.gameweek) : min),
-    Infinity
-  )
-  return Number.isFinite(lowest) ? lowest : 1
-}

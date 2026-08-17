@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import BaawaHeader from '../../components/BaawaHeader'
-import { getLeagues, getLeagueMatches } from '../../services/predictions'
+import { getLeagues, getLeagueMatches, formatCountdown } from '../../services/predictions'
+import { pickActiveGameweek, gameweekLocksAt } from '../../utils/gameweek'
 import {
   roster, setPaid, setAdmin, setEntryFee, setLeagueStatus,
   correctScore, rescore, publishPicks, getPickStatus, getPayouts,
@@ -108,8 +109,9 @@ export default function AdminPanel() {
  * the entry left-joined, and "mark paid" creates the entry when there isn't one.
  */
 function PlayersTab({ leagueId, run, busy }) {
-  const [rows,  setRows]  = useState([])
-  const [chase, setChase] = useState([])
+  const [rows,    setRows]    = useState([])
+  const [chase,   setChase]   = useState([])
+  const [matches, setMatches] = useState([])
   // Which player is mid-removal, and whether the final confirm is showing.
   const [confirming, setConfirming] = useState(null)
   // The freshly-issued PIN, shown once. Never persisted anywhere.
@@ -119,10 +121,22 @@ function PlayersTab({ leagueId, run, busy }) {
   const reload = useCallback(() => {
     roster(leagueId).then(setRows).catch(() => {})
     getPickStatus(leagueId).then(setChase).catch(() => {})
+    getLeagueMatches(leagueId).then(setMatches).catch(() => {})
   }, [leagueId])
   useEffect(reload, [reload])
 
-  const owing   = chase.filter(c => c.picks_left > 0)
+  // The live gameweek, from the same helper the Predictions page uses to decide
+  // which tab to open on. Chasing people for gameweeks that have not opened yet
+  // is noise: before this the card listed every unplayed gameweek in the league
+  // at once, so one player who had picked nothing appeared five times and the
+  // list said nothing about who was actually about to miss a deadline.
+  const activeGw = pickActiveGameweek(matches)
+  const locksAt  = activeGw != null ? gameweekLocksAt(matches, activeGw) : null
+  const msToLock = locksAt ? locksAt.getTime() - Date.now() : null
+
+  const owing = chase
+    .filter(c => c.picks_left > 0 && c.gameweek === activeGw)
+    .sort((a, b) => b.picks_left - a.picks_left || a.username.localeCompare(b.username))
   const active  = rows.filter(r => !r.pendingDeleteAt)
   const pending = rows.filter(r =>  r.pendingDeleteAt)
   const paidCount = active.filter(r => r.paid).length
@@ -308,17 +322,46 @@ function PlayersTab({ leagueId, run, busy }) {
       )}
 
       <Card>
-        <H>Still to pick</H>
-        {owing.length === 0
-          ? <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>Everyone is up to date.</p>
-          : owing.map(c => (
-              <div key={`${c.player_id}-${c.gameweek}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '5px 0' }}>
-                <span>{c.username}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--gold)' }}>
-                  GW{c.gameweek} · {c.picks_left} left
-                </span>
+        <H>Still to pick{activeGw != null ? ` — GW${activeGw}` : ''}</H>
+        {activeGw == null ? (
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+            No open gameweek in this league.
+          </p>
+        ) : (
+          <>
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.6 }}>
+              {msToLock != null && msToLock > 0
+                ? <>Picks close in <b style={{ color: 'var(--gold)' }}>{formatCountdown(msToLock)}</b>, when the first match of GW{activeGw} kicks off its lock.</>
+                : <>GW{activeGw} has already started locking.</>}
+            </p>
+            {owing.length === 0 ? (
+              <p style={{ fontSize: 13, color: 'var(--pine)', margin: 0 }}>
+                Everyone has picked GW{activeGw}.
+              </p>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead>
+                    <tr>
+                      <Th align="left">Player</Th>
+                      <Th>Picked</Th>
+                      <Th>Left</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {owing.map(c => (
+                      <tr key={c.player_id}>
+                        <Td align="left">{c.username}</Td>
+                        <Td mono>{c.picks_made}/{c.matches}</Td>
+                        <Td mono tone="var(--gold)">{c.picks_left}</Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
+            )}
+          </>
+        )}
       </Card>
     </>
   )
@@ -491,5 +534,25 @@ function Banner({ tone, children }) {
       background: tone === 'ok' ? 'rgba(34,197,94,0.1)' : 'rgba(244,63,94,0.1)',
       color: tone === 'ok' ? 'var(--pine)' : 'var(--red)',
     }}>{children}</p>
+  )
+}
+
+function Th({ children, align = 'right' }) {
+  return (
+    <th style={{
+      textAlign: align, fontSize: 10, textTransform: 'uppercase', letterSpacing: '.07em',
+      color: 'var(--text-muted)', fontWeight: 500, padding: '0 0 7px',
+      borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap',
+    }}>{children}</th>
+  )
+}
+
+function Td({ children, align = 'right', mono, tone }) {
+  return (
+    <td style={{
+      textAlign: align, padding: '7px 0', borderBottom: '1px solid var(--border)',
+      fontFamily: mono ? 'var(--font-mono)' : undefined,
+      color: tone, whiteSpace: 'nowrap',
+    }}>{children}</td>
   )
 }
