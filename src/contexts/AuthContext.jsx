@@ -28,6 +28,24 @@ import { supabase } from '../lib/supabase'
 
 const AuthContext = createContext(null)
 
+/**
+ * How long to wait for the paid check before assuming unpaid.
+ *
+ * Deliberately short. This decides whether a gated screen renders at all, so a
+ * slow answer is worse than a wrong one that corrects itself: an unpaid verdict
+ * lands the player on /payment, which is where they can see what to do, and
+ * refreshPaid() re-asks the moment they press Check.
+ */
+const PAID_CHECK_TIMEOUT_MS = 6000
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms)),
+  ])
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -83,21 +101,50 @@ export function AuthProvider({ children }) {
         setProfileError(data ? null : 'Your player profile is missing — contact the admin.')
         setProfile(data ?? null)
       })
+      // Same reasoning as the paid check: a rejected request must still settle.
+      .catch(err => {
+        if (!active || myFetch !== fetchIdRef.current) return
+        console.warn('[auth] profile fetch unreachable (session preserved):', err.message)
+        setProfileError(err.message)
+      })
 
-    supabase.rpc('has_paid_entry').then(({ data, error }) => {
-      if (!active || myFetch !== fetchIdRef.current) return
-      // On error, assume UNPAID. Failing closed is right here: showing the gate
-      // to someone who has paid is a moment's annoyance, while letting an unpaid
-      // player in is a dispute about the pot.
-      setHasPaid(error ? false : data === true)
-    })
+    // On error, assume UNPAID. Failing closed is right here: showing the gate to
+    // someone who has paid is a moment's annoyance, while letting an unpaid
+    // player in is a dispute about the pot.
+    //
+    // The .catch() is not decoration. supabase-js RESOLVES with {error} for an
+    // HTTP-level failure but REJECTS when the request never completes at all —
+    // DNS failure, offline, a paused project. Without it hasPaid stayed null
+    // forever, and since PaidRoute and the payment page both treat null as "not
+    // known yet", every gated screen sat on a spinner with nothing on screen to
+    // explain why. A dropped connection has to end in an answer, not a hang.
+    // A .catch() alone is not enough. A rejected request settles; a request that
+    // simply never comes back does not, and neither branch ever runs. That is the
+    // worse failure of the two, because PaidRoute and the payment page both read
+    // null as "not known yet" and show a spinner — so a stalled connection means
+    // a permanently blank screen with nothing explaining it. The timeout
+    // guarantees an answer either way.
+    withTimeout(supabase.rpc('has_paid_entry'), PAID_CHECK_TIMEOUT_MS)
+      .then(({ data, error }) => {
+        if (!active || myFetch !== fetchIdRef.current) return
+        setHasPaid(error ? false : data === true)
+      })
+      .catch(err => {
+        if (!active || myFetch !== fetchIdRef.current) return
+        console.warn('[auth] paid check unreachable, assuming unpaid:', err.message)
+        setHasPaid(false)
+      })
 
     return () => { active = false }
   }, [session?.user?.id])
 
   async function refreshPaid() {
-    const { data, error } = await supabase.rpc('has_paid_entry')
-    setHasPaid(error ? false : data === true)
+    try {
+      const { data, error } = await withTimeout(supabase.rpc('has_paid_entry'), PAID_CHECK_TIMEOUT_MS)
+      setHasPaid(error ? false : data === true)
+    } catch {
+      setHasPaid(false)
+    }
   }
 
   async function refreshProfile() {

@@ -105,8 +105,35 @@ with checks as (
                    || (select count(*) from league_entries where paid and paid_announced_at is null)
                    || ' payment(s) unannounced. Is the bot reachable from Vercel?' end
 
-  -- 11. Team aliases seeded, so ESPN's shortened club names resolve.
-  union all select 11, 'team aliases',
+  -- 11. The QR image and the entry fee must agree, or everyone pays the wrong
+  --     amount. The QR encodes a fixed sum and can only be changed by making a
+  --     new image; the fee is a column anyone with the admin panel can edit.
+  union all select 11, 'QR amount vs entry fee',
+         case when to_regprocedure('admin_roster(bigint)') is null
+                then 'CHECK — run db/migrations/0014_roster_and_removal.sql'
+              when (select qr_amount from settings) is null
+                then 'OK — no fixed amount recorded for the QR'
+              when (select qr_amount from settings)
+                 = (select entry_fee from leagues
+                     where status in ('active','open','upcoming')
+                     order by sequence limit 1)
+                then 'OK — QR and fee both ' || (select qr_amount from settings)
+              else 'CHECK — QR charges ' || (select qr_amount from settings)
+                   || ' but the fee is '
+                   || (select entry_fee from leagues where status in ('active','open','upcoming')
+                        order by sequence limit 1)
+                   || '. The payment page is hiding the QR until they match.' end
+
+  -- 12. Anyone marked for removal but not yet deleted.
+  union all select 12, 'pending removals',
+         case when (select count(*) from players where pending_delete_at is not null) = 0
+              then 'OK — nobody waiting to be deleted'
+              else 'CHECK — ' || (select string_agg(username, ', ' order by username)
+                                    from players where pending_delete_at is not null)
+                   || ' removed but not yet deleted. Purge or restore them.' end
+
+  -- 13. Team aliases seeded, so ESPN's shortened club names resolve.
+  union all select 13, 'team aliases',
          case when (select count(*) from team_aliases) >= 20
               then 'OK — ' || (select count(*) from team_aliases) || ' aliases'
               else 'CHECK — only ' || (select count(*) from team_aliases) || ' aliases seeded' end

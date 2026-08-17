@@ -27,28 +27,73 @@ export async function amIAdmin() {
   return data === true
 }
 
-export async function listEntries(leagueId) {
-  const { data, error } = await supabase
-    .from('league_entries')
-    .select('id, player_id, paid, joined_at, players(username, full_name, is_admin)')
-    .eq('league_id', leagueId)
-    .order('joined_at')
+/**
+ * Everyone in the game, whether or not they have joined the league yet.
+ *
+ * This used to start FROM league_entries, which meant it could only show people
+ * who had already joined — and behind the payment gate that was nobody. A new
+ * signup has a `players` row and no entry, so it was invisible, so there was no
+ * row to tick paid, so it could never become visible. admin_roster() left-joins
+ * the entry instead, so a signup appears the moment it exists.
+ */
+export async function roster(leagueId) {
+  const { data, error } = await supabase.rpc('admin_roster', { p_league_id: leagueId })
   if (error) throw fail(error, 'load players')
-  return (data ?? []).map(e => ({
-    entryId: e.id, playerId: e.player_id, paid: e.paid, joinedAt: e.joined_at,
-    username: e.players?.username ?? '—',
-    fullName: e.players?.full_name ?? '',
-    isAdmin:  e.players?.is_admin === true,
+  return (data ?? []).map(r => ({
+    playerId: r.player_id,
+    username: r.username ?? '—',
+    fullName: r.full_name ?? '',
+    isAdmin:  r.is_admin === true,
+    entryId:  r.entry_id,
+    joined:   r.joined === true,
+    paid:     r.paid === true,
+    joinedAt: r.joined_at,
+    createdAt: r.created_at,
+    picksMade: r.picks_made ?? 0,
+    points:    r.points ?? 0,
+    pendingDeleteAt: r.pending_delete_at,
   }))
 }
 
-export async function setPaid(entryId, paid) {
-  const { error } = await supabase.from('league_entries').update({ paid }).eq('id', entryId)
+/**
+ * Mark somebody paid, creating their league entry if they do not have one.
+ *
+ * The old version ran `update league_entries ... where id = entryId` from the
+ * client. When the player had never joined there was no row and no entryId, so
+ * the update matched nothing — and PostgREST reports zero rows updated as
+ * success. The tick appeared to work and changed nothing.
+ */
+export async function setPaid(playerId, leagueId, paid) {
+  const { error } = await supabase.rpc('admin_set_paid', {
+    p_player_id: playerId, p_league_id: leagueId, p_paid: paid,
+  })
   if (error) throw fail(error, 'update payment')
-  // Only a payment is worth announcing. Un-ticking somebody is a correction,
-  // and the database will not re-announce them when they are ticked again —
-  // paid_announced_at is already set from the first time.
   if (paid) flushNotifications()
+}
+
+// ── removal, in two steps ────────────────────────────────────────────────────
+//
+// Purging a player deletes their login, their picks and their chips, and
+// Postgres has no undo. So marking is separate from purging: a marked player
+// vanishes from the leaderboard and cannot sign in, but every row survives
+// until the second, explicit action.
+
+export async function markForDeletion(playerId) {
+  const { data, error } = await supabase.rpc('admin_mark_for_deletion', { p_player_id: playerId })
+  if (error) throw fail(error, 'remove that player')
+  return data
+}
+
+export async function cancelDeletion(playerId) {
+  const { error } = await supabase.rpc('admin_cancel_deletion', { p_player_id: playerId })
+  if (error) throw fail(error, 'restore that player')
+}
+
+/** Final. Refused by the database unless the player was marked first. */
+export async function purgePlayer(playerId) {
+  const { data, error } = await supabase.rpc('admin_purge_player', { p_player_id: playerId })
+  if (error) throw fail(error, 'delete that player')
+  return data
 }
 
 export async function setAdmin(playerId, isAdmin) {

@@ -4,8 +4,9 @@ import { useAuth } from '../../contexts/AuthContext'
 import BaawaHeader from '../../components/BaawaHeader'
 import { getLeagues, getLeagueMatches } from '../../services/predictions'
 import {
-  listEntries, setPaid, setAdmin, setEntryFee, setLeagueStatus,
+  roster, setPaid, setAdmin, setEntryFee, setLeagueStatus,
   correctScore, rescore, publishPicks, getPickStatus, getPayouts,
+  markForDeletion, cancelDeletion, purgePlayer,
 } from '../../services/admin'
 
 /**
@@ -97,51 +98,145 @@ export default function AdminPanel() {
 
 // ── Players ──────────────────────────────────────────────────────────────────
 
+/**
+ * Everyone in the game.
+ *
+ * This listed ENTRIES before, which meant it listed only people who had already
+ * joined a league — and since the payment gate blocks the join button, that was
+ * nobody but the admin. A signup with no entry was invisible and had no row to
+ * tick paid, so it could never stop being invisible. It lists PLAYERS now, with
+ * the entry left-joined, and "mark paid" creates the entry when there isn't one.
+ */
 function PlayersTab({ leagueId, run, busy }) {
-  const [rows, setRows]   = useState([])
+  const [rows,  setRows]  = useState([])
   const [chase, setChase] = useState([])
+  // Which player is mid-removal, and whether the final confirm is showing.
+  const [confirming, setConfirming] = useState(null)
+
   const reload = useCallback(() => {
-    listEntries(leagueId).then(setRows).catch(() => {})
+    roster(leagueId).then(setRows).catch(() => {})
     getPickStatus(leagueId).then(setChase).catch(() => {})
   }, [leagueId])
   useEffect(reload, [reload])
 
-  const owing = chase.filter(c => c.picks_left > 0)
+  const owing   = chase.filter(c => c.picks_left > 0)
+  const active  = rows.filter(r => !r.pendingDeleteAt)
+  const pending = rows.filter(r =>  r.pendingDeleteAt)
+  const paidCount = active.filter(r => r.paid).length
+  const unjoined  = active.filter(r => !r.paid).length
 
   return (
     <>
       <Card>
-        <H>Entries — {rows.length}, {rows.filter(r => r.paid).length} paid</H>
-        <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px' }}>
-          Only paid entries count towards the pot and are eligible for payouts. Mark
-          everyone paid before a league starts, or the money order and the public
-          leaderboard can disagree.
+        <H>Players — {active.length}, {paidCount} paid</H>
+        <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.6 }}>
+          Only paid players can make picks, and only paid entries count towards the
+          pot. {unjoined > 0 && (
+            <span style={{ color: 'var(--gold)' }}>
+              {unjoined} {unjoined === 1 ? 'person is' : 'people are'} still waiting on you.
+            </span>
+          )}
         </p>
-        {rows.map(r => (
-          <div key={r.entryId} style={{
-            display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0',
+        {active.map(r => (
+          <div key={r.playerId} style={{
+            display: 'flex', alignItems: 'center', gap: 8, padding: '9px 0',
             borderTop: '1px solid var(--border)',
           }}>
-            <span style={{ flex: 1, fontSize: 13 }}>
+            <span style={{ flex: 1, fontSize: 13, minWidth: 0 }}>
               {r.username}
               {r.isAdmin && <span style={{ fontSize: 10, color: 'var(--gold)', marginLeft: 6 }}>admin</span>}
+              {!r.joined && <span style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 6 }}>not entered</span>}
               {r.fullName && <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block' }}>{r.fullName}</span>}
             </span>
+            {r.picksMade > 0 && (
+              <span style={{ fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0 }}>
+                {r.picksMade}p
+              </span>
+            )}
             <button className="nav-btn" disabled={busy}
-              onClick={() => run(async () => { await setPaid(r.entryId, !r.paid); reload() },
+              onClick={() => run(async () => { await setPaid(r.playerId, leagueId, !r.paid); reload() },
                                  `${r.username} marked ${r.paid ? 'unpaid' : 'paid'}`)}
-              style={{ fontSize: 11, color: r.paid ? 'var(--pine)' : 'var(--text-muted)' }}>
+              style={{ fontSize: 11, flexShrink: 0, color: r.paid ? 'var(--pine)' : 'var(--text-muted)' }}>
               {r.paid ? '✓ paid' : 'mark paid'}
             </button>
             <button className="nav-btn" disabled={busy}
               onClick={() => run(async () => { await setAdmin(r.playerId, !r.isAdmin); reload() },
                                  `${r.username} ${r.isAdmin ? 'is no longer an admin' : 'is now an admin'}`)}
-              style={{ fontSize: 11 }}>
+              style={{ fontSize: 11, flexShrink: 0 }}>
               {r.isAdmin ? 'demote' : 'make admin'}
             </button>
+            {!r.isAdmin && (
+              <button className="nav-btn" disabled={busy}
+                onClick={() => run(async () => { await markForDeletion(r.playerId); reload() },
+                                   `${r.username} removed — undo below`)}
+                style={{ fontSize: 11, flexShrink: 0, color: 'var(--red)' }}>
+                remove
+              </button>
+            )}
           </div>
         ))}
       </Card>
+
+      {/* ── The undo window ─────────────────────────────────────────────────
+          A marked player is already gone from the leaderboard and can no longer
+          sign in, but nothing has been destroyed. Deleting for real is a second,
+          separate action — and the database refuses to purge anyone who was not
+          marked first, so a mis-click cannot reach it. */}
+      {pending.length > 0 && (
+        <Card>
+          <H>Removed — waiting to be deleted</H>
+          <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.6 }}>
+            These are off the leaderboard and locked out of their accounts, but
+            nothing is gone yet. Delete forever wipes their login, picks and chips
+            and cannot be undone.
+          </p>
+          {pending.map(r => (
+            <div key={r.playerId} style={{ padding: '9px 0', borderTop: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ flex: 1, fontSize: 13, minWidth: 0, color: 'var(--text-muted)' }}>
+                  {r.username}
+                  {r.picksMade > 0 && (
+                    <span style={{ fontSize: 11, color: 'var(--gold)', display: 'block' }}>
+                      has {r.picksMade} pick{r.picksMade === 1 ? '' : 's'} and {r.points} point{r.points === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </span>
+                <button className="nav-btn" disabled={busy}
+                  onClick={() => run(async () => { await cancelDeletion(r.playerId); setConfirming(null); reload() },
+                                     `${r.username} restored`)}
+                  style={{ fontSize: 11, flexShrink: 0, color: 'var(--pine)' }}>
+                  undo
+                </button>
+                <button className="nav-btn" disabled={busy}
+                  onClick={() => setConfirming(confirming === r.playerId ? null : r.playerId)}
+                  style={{ fontSize: 11, flexShrink: 0, color: 'var(--red)' }}>
+                  {confirming === r.playerId ? 'cancel' : 'delete forever'}
+                </button>
+              </div>
+              {confirming === r.playerId && (
+                <div style={{
+                  marginTop: 8, padding: '10px 12px', borderRadius: 10,
+                  background: 'rgba(244,63,94,.08)', border: '1px solid rgba(244,63,94,.3)',
+                }}>
+                  <p style={{ fontSize: 12, color: 'var(--text)', margin: '0 0 10px', lineHeight: 1.6 }}>
+                    Delete <b>{r.username}</b> for good? Their login, profile,
+                    {' '}{r.picksMade} pick{r.picksMade === 1 ? '' : 's'} and every chip go with it.
+                  </p>
+                  <button className="btn" disabled={busy}
+                    onClick={() => run(async () => {
+                      const res = await purgePlayer(r.playerId)
+                      setConfirming(null); reload()
+                      return res
+                    }, `${r.username} deleted`)}
+                    style={{ background: 'var(--red)', color: '#fff', fontSize: 13, padding: '10px 18px' }}>
+                    Yes, delete {r.username}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
 
       <Card>
         <H>Still to pick</H>
