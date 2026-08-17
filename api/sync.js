@@ -11,23 +11,21 @@
  * Point it at every 15-30 minutes. The function is idempotent; running it more
  * often costs nothing but API quota.
  *
- * ── Why there is no ESPN 90-minute fallback here ────────────────────────────
- * The World Cup build consulted ESPN when football-data.org left `regularTime`
- * null on a finished KNOCKOUT match, because the naive fallback to `fullTime`
- * scored those matches on the after-extra-time result (it got two R32 matches
- * wrong). The Premier League has no extra time and no penalties, so
- * `regularTime` and `fullTime` never disagree and that branch can never be
- * reached. It is deliberately not ported.
+ * ── The two ESPN questions, kept separate ───────────────────────────────────
+ * The World Cup consulted ESPN for the 90-MINUTE SCORE when football-data left
+ * `regularTime` null on a finished knockout, because falling back to `fullTime`
+ * scored those on the after-extra-time result. The Premier League has no extra
+ * time, so that branch can never be reached and is deliberately not ported.
  *
- * If ESPN is ever reintroduced as a secondary source, carry this with it:
- * ESPN's scoreboard `dates` parameter buckets events by a NON-UTC day boundary
- * (observed: US Eastern), so a match kicking off after roughly 20:00 UTC files
- * under ESPN's previous day. Fetch the UTC date plus the day either side and
- * merge, de-duplicating by event id.
+ * ESPN as a fallback source of RESULTS is a different question, and the answer
+ * there is yes — see the catch block below. football-data.org is otherwise a
+ * single point of failure for the one thing that makes a Saturday evening feel
+ * live.
  */
 
 import { createClient } from '@supabase/supabase-js'
 import { fetchFixtures, toRows } from './_fixtures.js'
+import { fetchEspnResults } from './_espn.js'
 
 function requireEnv(name) {
   const v = process.env[name]
@@ -55,9 +53,31 @@ export default async function handler(req, res) {
     fixtures = await fetchFixtures(requireEnv('FOOTBALL_DATA_KEY'))
   } catch (err) {
     console.error('[sync] fixture fetch failed:', err.message)
-    // Still run the database side: pick sheets need publishing and scores need
-    // recalculating on their own schedule, and neither depends on the feed being
-    // reachable. A dead upstream must not mean a silent gameweek.
+
+    // football-data is down or rate-limited. Try ESPN for RESULTS — it cannot
+    // give us fixtures (different ids entirely), but it can tell us what
+    // finished, which is the part players notice within minutes.
+    let espn = null
+    try {
+      const rows = await fetchEspnResults()
+      if (rows.length) {
+        const { data, error } = await supabase.rpc('sync_espn_scores', { p_rows: rows })
+        if (error) console.error('[sync] espn fallback rpc failed:', error.message)
+        else {
+          espn = data
+          // Unmatched finished results mean a club naming variant we do not
+          // know about. Add it to team_aliases; until then those scores are lost.
+          if (data?.unmatched > 0) {
+            console.warn(`[sync] espn: ${data.unmatched} results matched no fixture — check team_aliases`)
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[sync] espn fallback also failed:', e.message)
+    }
+
+    // Either way, still run the database side: pick sheets need publishing and
+    // scores need recalculating, and neither depends on any feed being up.
     const { data, error } = await supabase.rpc('sync_all', { p_matches: [] })
     if (error) {
       console.error('[sync] sync_all failed after fetch failure:', error.message)
@@ -66,6 +86,7 @@ export default async function handler(req, res) {
     return res.status(err.retryable ? 429 : 502).json({
       error: err.message,
       ranWithoutFeed: true,
+      espnFallback: espn,
       ...data,
     })
   }
