@@ -6,7 +6,7 @@ import { getLeagues, getLeagueMatches } from '../../services/predictions'
 import {
   roster, setPaid, setAdmin, setEntryFee, setLeagueStatus,
   correctScore, rescore, publishPicks, getPickStatus, getPayouts,
-  markForDeletion, cancelDeletion, purgePlayer,
+  markForDeletion, cancelDeletion, purgePlayer, resetPin,
 } from '../../services/admin'
 
 /**
@@ -112,6 +112,9 @@ function PlayersTab({ leagueId, run, busy }) {
   const [chase, setChase] = useState([])
   // Which player is mid-removal, and whether the final confirm is showing.
   const [confirming, setConfirming] = useState(null)
+  // The freshly-issued PIN, shown once. Never persisted anywhere.
+  const [issued, setIssued] = useState(null)
+  const [pinConfirm, setPinConfirm] = useState(null)
 
   const reload = useCallback(() => {
     roster(leagueId).then(setRows).catch(() => {})
@@ -138,21 +141,28 @@ function PlayersTab({ leagueId, run, busy }) {
           )}
         </p>
         {active.map(r => (
-          <div key={r.playerId} style={{
-            display: 'flex', alignItems: 'center', gap: 8, padding: '9px 0',
-            borderTop: '1px solid var(--border)',
-          }}>
-            <span style={{ flex: 1, fontSize: 13, minWidth: 0 }}>
-              {r.username}
-              {r.isAdmin && <span style={{ fontSize: 10, color: 'var(--gold)', marginLeft: 6 }}>admin</span>}
-              {!r.joined && <span style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 6 }}>not entered</span>}
-              {r.fullName && <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block' }}>{r.fullName}</span>}
-            </span>
+          <div key={r.playerId} style={{ padding: '9px 0', borderTop: '1px solid var(--border)' }}>
+          {/* Name on one line, actions on the next.
+              Sharing a single row does not survive a phone. At 390px, five
+              controls beside a flex:1 name cell left the cell narrower than the
+              words in it: "not entered" first broke mid-phrase, and once it was
+              held together with nowrap it overflowed its box and printed on top
+              of "mark paid". Two lines cost a few pixels of height and cannot
+              collide at any width. */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13 }}>{r.username}</span>
+            {r.isAdmin && <span style={{ fontSize: 10, color: 'var(--gold)', whiteSpace: 'nowrap' }}>admin</span>}
+            {!r.joined && <span style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>not entered</span>}
             {r.picksMade > 0 && (
-              <span style={{ fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0 }}>
-                {r.picksMade}p
+              <span style={{ fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                {r.picksMade} pick{r.picksMade === 1 ? '' : 's'}
               </span>
             )}
+          </div>
+          {r.fullName && (
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>{r.fullName}</div>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 4, marginLeft: -8 }}>
             <button className="nav-btn" disabled={busy}
               onClick={() => run(async () => { await setPaid(r.playerId, leagueId, !r.paid); reload() },
                                  `${r.username} marked ${r.paid ? 'unpaid' : 'paid'}`)}
@@ -165,6 +175,11 @@ function PlayersTab({ leagueId, run, busy }) {
               style={{ fontSize: 11, flexShrink: 0 }}>
               {r.isAdmin ? 'demote' : 'make admin'}
             </button>
+            <button className="nav-btn" disabled={busy}
+              onClick={() => setPinConfirm(pinConfirm === r.playerId ? null : r.playerId)}
+              style={{ fontSize: 11, flexShrink: 0 }}>
+              PIN
+            </button>
             {!r.isAdmin && (
               <button className="nav-btn" disabled={busy}
                 onClick={() => run(async () => { await markForDeletion(r.playerId); reload() },
@@ -173,9 +188,63 @@ function PlayersTab({ leagueId, run, busy }) {
                 remove
               </button>
             )}
+            </div>
+            {pinConfirm === r.playerId && (
+              <div style={{
+                marginTop: 8, padding: '10px 12px', borderRadius: 10,
+                background: 'var(--card-hover)', border: '1px solid var(--border)',
+              }}>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.6 }}>
+                  Give <b style={{ color: 'var(--text)' }}>{r.username}</b> a new PIN?
+                  Their old one stops working straight away, and the new one is shown
+                  here once only — pass it on before you close this.
+                </p>
+                <button className="btn btn-secondary" disabled={busy}
+                  onClick={() => run(async () => {
+                    const out = await resetPin(r.playerId)
+                    setIssued(out); setPinConfirm(null)
+                    return out
+                  }, `${r.username}'s PIN was reset`)}
+                  style={{ fontSize: 13, padding: '10px 18px' }}>
+                  Reset {r.username}&apos;s PIN
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </Card>
+
+      {/* ── The new PIN, shown once ──────────────────────────────────────────
+          Deliberately loud and deliberately dismissible only by hand. It exists
+          nowhere else: not in the database, not in the logs, not in Telegram. If
+          this box is closed before the PIN is passed on, the only way forward is
+          another reset. */}
+      {issued && (
+        <Card>
+          <H>New PIN for {issued.username}</H>
+          <div style={{
+            fontFamily: 'var(--font-mono)', fontSize: 34, letterSpacing: '.22em',
+            color: 'var(--gold)', textAlign: 'center', padding: '10px 0 4px',
+          }}>
+            {issued.pin}
+          </div>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '10px 0 12px', lineHeight: 1.6 }}>
+            Send this to {issued.username} now — it is not saved anywhere and cannot
+            be looked up again. Tell them to change it from their own profile
+            afterwards, so you are not left knowing their PIN.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="nav-btn" style={{ fontSize: 12 }}
+              onClick={() => navigator.clipboard?.writeText(issued.pin).catch(() => {})}>
+              Copy
+            </button>
+            <button className="nav-btn" style={{ fontSize: 12, color: 'var(--text-muted)' }}
+              onClick={() => setIssued(null)}>
+              Done
+            </button>
+          </div>
+        </Card>
+      )}
 
       {/* ── The undo window ─────────────────────────────────────────────────
           A marked player is already gone from the leaderboard and can no longer

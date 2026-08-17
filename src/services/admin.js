@@ -96,6 +96,31 @@ export async function purgePlayer(playerId) {
   return data
 }
 
+/**
+ * Reset somebody's PIN and get the new one back, once.
+ *
+ * Goes through /api/admin-reset-pin rather than the database: the PIN is the
+ * account's Supabase Auth password, and changing another user's password needs
+ * the service role key, which cannot be in the browser. The endpoint generates
+ * the PIN — the admin does not choose it — and returns it a single time. It is
+ * stored nowhere, so if the admin loses it before passing it on, the only way
+ * forward is another reset.
+ */
+export async function resetPin(playerId) {
+  const { data: sess } = await supabase.auth.getSession()
+  const token = sess?.session?.access_token
+  if (!token) throw new Error('Your session expired — sign in again.')
+
+  const res = await fetch('/api/admin-reset-pin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ playerId }),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json.error ?? 'Could not reset that PIN.')
+  return json   // { username, pin }
+}
+
 export async function setAdmin(playerId, isAdmin) {
   const { error } = await supabase.rpc('admin_set_admin', {
     p_player_id: playerId, p_is_admin: isAdmin,

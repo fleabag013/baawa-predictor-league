@@ -4,6 +4,8 @@ import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import { supabase } from '../lib/supabase'
 import { getPlayerHistory } from '../services/predictions'
+import { changePin } from '../services/auth'
+import PinInput from '../components/PinInput'
 
 /**
  * A player's page: who they are, and every league they have finished.
@@ -17,6 +19,35 @@ export default function PlayerProfile() {
   const { playerId } = useParams()
   const nav = useNavigate()
   const { user } = useAuth()
+
+  // Changing your own PIN. Separate from the admin reset in every way: this one
+  // goes through supabase.auth.updateUser() because you are authenticated as
+  // yourself, so no service role and no endpoint are involved. It matters that
+  // this exists — without it an admin-issued PIN stays known to the admin
+  // forever, which turns a helpful reset into a standing key to the account.
+  const [pinOpen,    setPinOpen]    = useState(false)
+  const [newPin,     setNewPin]     = useState('')
+  const [confirmPin, setConfirmPin] = useState('')
+  const [pinBusy,    setPinBusy]    = useState(false)
+  const [pinMsg,     setPinMsg]     = useState(null)
+
+  async function submitPin(e) {
+    e.preventDefault()
+    setPinMsg(null)
+    if (newPin.length < 6) return setPinMsg({ bad: true, text: 'Enter all 6 digits.' })
+    if (newPin !== confirmPin) {
+      setConfirmPin('')
+      return setPinMsg({ bad: true, text: 'The two PINs do not match.' })
+    }
+    setPinBusy(true)
+    try {
+      await changePin({ newPin })
+      setPinMsg({ bad: false, text: 'PIN changed. Use the new one next time you sign in.' })
+      setNewPin(''); setConfirmPin(''); setPinOpen(false)
+    } catch (err) {
+      setPinMsg({ bad: true, text: err.message })
+    } finally { setPinBusy(false) }
+  }
 
   const [player,  setPlayer]  = useState(null)
   const [history, setHistory] = useState([])
@@ -74,6 +105,45 @@ export default function PlayerProfile() {
             </div>
           )}
         </div>
+
+        {isMe && (
+          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginBottom: 12 }}>
+            {!pinOpen ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ flex: 1, fontSize: 13, color: 'var(--text-muted)' }}>
+                  Your PIN is how you sign in. Change it if an admin reset it for you.
+                </span>
+                <button className="nav-btn" style={{ fontSize: 12, flexShrink: 0 }}
+                  onClick={() => { setPinMsg(null); setPinOpen(true) }}>
+                  Change PIN
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={submitPin}>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--accent)', marginBottom: 12 }}>
+                  New PIN
+                </div>
+                <PinInput value={newPin} onChange={setNewPin} />
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '14px 0 8px' }}>Type it again</div>
+                <PinInput value={confirmPin} onChange={setConfirmPin} />
+                <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                  <button className="btn btn-primary" type="submit" disabled={pinBusy} style={{ fontSize: 14 }}>
+                    {pinBusy ? 'Saving…' : 'Save new PIN'}
+                  </button>
+                  <button className="nav-btn" type="button" style={{ fontSize: 12 }}
+                    onClick={() => { setPinOpen(false); setNewPin(''); setConfirmPin(''); setPinMsg(null) }}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            {pinMsg && (
+              <p style={{ fontSize: 12, marginTop: 12, marginBottom: 0, color: pinMsg.bad ? 'var(--red)' : 'var(--pine)' }}>
+                {pinMsg.text}
+              </p>
+            )}
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12 }}>
           <Stat label="Leagues" value={history.length} />
