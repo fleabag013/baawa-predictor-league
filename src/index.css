@@ -144,6 +144,26 @@ body {
 .nav-btn:active { opacity: 0.6; }
 
 /* ── Dashboard stats grid ── */
+/* ── Leaderboard row ──
+   Six columns: rank, name, three tiebreak stats, points. The fixed columns add
+   up to 308px including gaps, so on a 398px phone the name got 58px — enough
+   for three characters and an ellipsis, which is how "BlackLungs" rendered as
+   "Bla…". Below 460px the stat columns are dropped from the grid and reappear
+   as a single line under the name, so nothing is lost and the name gets the
+   room it needs. */
+.lb-grid {
+  display: grid;
+  grid-template-columns: 44px 1fr 52px 52px 52px 68px;
+  gap: 8px;
+}
+.lb-inline-stats { display: none; }
+
+@media (max-width: 460px) {
+  .lb-grid { grid-template-columns: 30px 1fr 54px; gap: 6px; }
+  .lb-stat { display: none; }
+  .lb-inline-stats { display: block; }
+}
+
 .dash-stats-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;

@@ -152,15 +152,14 @@ export default function Leaderboard() {
           </div>
         ) : (
           <>
-            <div style={{
-              display: 'grid', gridTemplateColumns: '44px 1fr 52px 52px 52px 68px', gap: 8,
+            <div className="lb-grid" style={{
               padding: '0 14px 8px', fontSize: 10, textTransform: 'uppercase',
               letterSpacing: '0.06em', color: 'var(--text-muted)',
             }}>
               <span>#</span><span>Player</span>
-              <span title="Correct outcomes" style={{ cursor: 'help' }}>✓</span>
-              <span title="Exact scorelines" style={{ cursor: 'help' }}>🎯</span>
-              <span title="Points from jokered picks" style={{ cursor: 'help' }}>⚡</span>
+              <span className="lb-stat" title="Correct outcomes" style={{ cursor: 'help' }}>✓</span>
+              <span className="lb-stat" title="Exact scorelines" style={{ cursor: 'help' }}>🎯</span>
+              <span className="lb-stat" title="Points from jokered picks" style={{ cursor: 'help' }}>⚡</span>
               <span style={{ textAlign: 'right' }}>Pts</span>
             </div>
 
@@ -170,10 +169,9 @@ export default function Leaderboard() {
                 const isTop = r.rank <= 3
                 const medal = { 1: '🥇', 2: '🥈', 3: '🥉' }[r.rank]
                 return (
-                  <div key={r.player_id}
+                  <div key={r.player_id} className="lb-grid"
                     onClick={() => nav(`/player/${r.player_id}`)}
                     style={{
-                      display: 'grid', gridTemplateColumns: '44px 1fr 52px 52px 52px 68px', gap: 8,
                       alignItems: 'center', padding: '13px 14px', borderRadius: 12, cursor: 'pointer',
                       background: isMe ? 'var(--clay-bg)' : isTop ? 'rgba(56,189,248,0.04)' : 'var(--card)',
                       border: isMe ? '1px solid rgba(56,189,248,0.35)'
@@ -200,16 +198,24 @@ export default function Leaderboard() {
                           marginTop: 1,
                         }}>{r.full_name}</span>
                       )}
+                      {r.picks_made > 0 && (
+                        <span className="lb-inline-stats" style={{
+                          fontSize: 10, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap',
+                        }}>
+                          ✓ {r.correct_outcomes} · 🎯 {r.exact_scores} · ⚡ {r.joker_points}
+                          {r.wildcard_saves > 0 && <> · 🛡 {r.wildcard_saves}</>}
+                        </span>
+                      )}
                       {r.wildcard_saves > 0 && (
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                        <span className="lb-stat" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
                           🛡 {r.wildcard_saves} saved
                         </span>
                       )}
                     </span>
 
-                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.correct_outcomes || '–'}</span>
-                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.exact_scores || '–'}</span>
-                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.joker_points || '–'}</span>
+                    <span className="lb-stat" style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.correct_outcomes || '–'}</span>
+                    <span className="lb-stat" style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.exact_scores || '–'}</span>
+                    <span className="lb-stat" style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.joker_points || '–'}</span>
 
                     <span style={{
                       fontFamily: 'var(--font-mono)', fontSize: 22, textAlign: 'right',
