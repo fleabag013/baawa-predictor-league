@@ -11,7 +11,8 @@
     "lint": "eslint src api scripts",
     "smoke": "node scripts/smoke.mjs",
     "test:api": "node scripts/test-reset-pin.mjs",
-    "test:odds": "node scripts/test-odds.mjs"
+    "test:odds": "node scripts/test-odds.mjs",
+    "test:telegram": "node scripts/test-telegram.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

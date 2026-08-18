@@ -92,10 +92,14 @@ function istFull(iso) {
 /**
  * A fixture has moved.
  *
- * This is the one announcement that asks the admin to DO something. The feed
- * keeps calling a rearranged Premier League game by its original matchweek, so
- * only a human can decide whether the match still belongs in that gameweek —
- * and if it does not, the admin panel's "Move a fixture" is the lever.
+ * Three different messages, because there are three different situations and
+ * the first version of this sent the same one for all of them — "check whether
+ * it belongs there" on ten confirmations in a row, which is how a useful alert
+ * becomes something you swipe away.
+ *
+ *   gameweek changed   picks were cleared; this needs acting on
+ *   out of step        the new date sits well outside the rest of its round
+ *   otherwise          a time change inside the same weekend; nothing to do
  */
 function scheduleMessage(s) {
   const lines = [
@@ -105,11 +109,33 @@ function scheduleMessage(s) {
   if (s.gameweek_changed) {
     lines.push(`Gameweek GW${s.old_gameweek} → <b>GW${s.new_gameweek}</b> (${esc(s.league)}).`)
     lines.push('Picks and chips on it were cleared — everyone picks it again.')
+  } else if (s.outlier === true) {
+    lines.push(`Still GW${s.new_gameweek} (${esc(s.league)}), but this date is well outside`)
+    lines.push('the rest of that round — check whether it still belongs there.')
   } else {
-    lines.push(`Still GW${s.new_gameweek} (${esc(s.league)}) — check whether it belongs there.`)
+    lines.push(`Still GW${s.new_gameweek} (${esc(s.league)}) — picks are unaffected.`)
   }
   return lines.join('\n')
 }
+
+/**
+ * Several ordinary time changes in one go.
+ *
+ * The league sets the broadcast times for a whole round at once, so these
+ * arrive ten at a time. Ten notifications saying nothing needs doing is worse
+ * than one, and the one that DOES need doing is sent on its own regardless.
+ */
+function scheduleDigest(rows) {
+  const gws = [...new Set(rows.map(r => `GW${r.new_gameweek}`))].join(', ')
+  return [
+    `📅 <b>${rows.length} kickoff times changed</b> — ${esc(gws)}`,
+    ...rows.map(r => `• ${esc(r.match)} — <b>${istFull(r.new_kickoff)}</b>`),
+    'Same gameweeks as before, so no picks were affected.',
+  ].join('\n')
+}
+
+/** More than this many routine time changes at once and they get digested. */
+const DIGEST_THRESHOLD = 3
 
 /**
  * Send everything in a claim_announcements() result.
@@ -133,8 +159,20 @@ export async function sendAnnouncements(claim) {
   for (const p of payments) {
     ;(await sendTelegram(paymentMessage(p)) ? sent++ : failed++)
   }
-  for (const s of schedule) {
+  // Anything that cleared picks, or landed somewhere odd, is its own message.
+  // Routine time changes are digested once there are more than a few.
+  const notable = schedule.filter(s => s.gameweek_changed || s.outlier === true)
+  const routine = schedule.filter(s => !s.gameweek_changed && s.outlier !== true)
+
+  for (const s of notable) {
     ;(await sendTelegram(scheduleMessage(s)) ? sent++ : failed++)
+  }
+  if (routine.length > DIGEST_THRESHOLD) {
+    ;(await sendTelegram(scheduleDigest(routine)) ? sent++ : failed++)
+  } else {
+    for (const s of routine) {
+      ;(await sendTelegram(scheduleMessage(s)) ? sent++ : failed++)
+    }
   }
   // A claimed row is never re-claimed, so a failure here is a message the admin
   // will not get. Log loudly enough to find it in the Vercel logs afterwards.
