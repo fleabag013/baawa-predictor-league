@@ -86,7 +86,7 @@ export function AuthProvider({ children }) {
 
     supabase
       .from('players')
-      .select('id, username, full_name, tagline, profile_background, is_admin')
+      .select('id, username, full_name, tagline, profile_background, is_admin, club')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -152,7 +152,7 @@ export function AuthProvider({ children }) {
     if (!userId) return
     const { data } = await supabase
       .from('players')
-      .select('id, username, full_name, tagline, profile_background, is_admin')
+      .select('id, username, full_name, tagline, profile_background, is_admin, club')
       .eq('id', userId)
       .maybeSingle()
     if (data) setProfile(data)

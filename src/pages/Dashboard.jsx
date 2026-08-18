@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
-import { signOut, changeUsername, setTagline } from '../services/auth'
+import { signOut, changeUsername, setTagline, updateClub } from '../services/auth'
+import TeamCrest from '../components/TeamCrest'
 import {
   getCurrentLeague, getLeagueMatches, getMyPredictions, getMyChips,
-  getStandings, getMyEntries, joinLeague, isMatchLocked,
+  getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs,
 } from '../services/predictions'
 
 /**
@@ -256,12 +257,26 @@ function ThemeToggle() {
  */
 function WelcomeCard({ joined, paid, onNotice }) {
   const { user, profile, refreshProfile } = useAuth()
-  const [editing, setEditing] = useState(null)     // 'name' | 'cry' | null
+  const [editing, setEditing] = useState(null)     // 'name' | 'cry' | 'club' | null
   const [draft,   setDraft]   = useState('')
   const [busy,    setBusy]    = useState(false)
+  const [clubs,   setClubs]   = useState([])
+
+  // The club list drives both the picker and the crest lookup, so one fetch
+  // covers both. A failure leaves the badge as initials rather than breaking
+  // the card — TeamCrest already falls back that way.
+  useEffect(() => {
+    let active = true
+    getClubs().then(c => { if (active) setClubs(c) })
+      .catch(err => console.warn('[dashboard] club list unavailable:', err.message))
+    return () => { active = false }
+  }, [])
 
   function begin(what) {
-    setDraft(what === 'name' ? (profile?.username ?? '') : (profile?.tagline ?? ''))
+    setDraft(
+      what === 'name' ? (profile?.username ?? '')
+      : what === 'club' ? (profile?.club ?? '')
+      : (profile?.tagline ?? ''))
     setEditing(what)
   }
 
@@ -269,6 +284,7 @@ function WelcomeCard({ joined, paid, onNotice }) {
     setBusy(true)
     try {
       if (editing === 'name') await changeUsername(user.id, draft)
+      else if (editing === 'club') await updateClub(user.id, draft)
       else                    await setTagline(user.id, draft)
       await refreshProfile()
       setEditing(null)
@@ -307,6 +323,34 @@ function WelcomeCard({ joined, paid, onNotice }) {
           cursor: 'pointer', marginBottom: 14,
         }}>
           {profile?.tagline || 'add a battle cry…'}
+        </div>
+      )}
+
+      {/* Club badge, above the status row and the Change Username button.
+          Uses the same click-to-edit pattern as the username and the battle
+          cry, so the card has one interaction, not three. */}
+      {editing === 'club' ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+          <select className="input" style={{ flex: 1, minWidth: 150 }} value={draft}
+            onChange={e => setDraft(e.target.value)}>
+            <option value="">No club</option>
+            {clubs.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+          </select>
+          <button className="nav-btn" style={{ fontSize: 12 }} disabled={busy} onClick={save}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button className="nav-btn" style={{ fontSize: 12, color: 'var(--text-muted)' }}
+            onClick={() => setEditing(null)}>Cancel</button>
+        </div>
+      ) : (
+        <div onClick={() => begin('club')}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, cursor: 'pointer' }}>
+          <TeamCrest
+            src={clubs.find(c => c.name === profile?.club)?.crest}
+            alt={profile?.club ?? '—'} size={22} />
+          <span style={{ fontSize: 13, color: profile?.club ? 'var(--bone)' : 'var(--text-muted)' }}>
+            {profile?.club || 'pick your club…'}
+          </span>
         </div>
       )}
 
