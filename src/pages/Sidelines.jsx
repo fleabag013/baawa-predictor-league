@@ -248,7 +248,13 @@ function Message({ msg, isOwn }) {
         <span style={{
           display: 'flex', alignItems: 'center', gap: 5,
           flexDirection: isOwn ? 'row-reverse' : 'row',
-          fontSize: 11, color: 'var(--bg)', fontWeight: 600,
+          // --bg, not --bone, was the original here: the page background colour,
+          // used as a text colour, over the page background. Dark on dark in the
+          // Mountain theme and cream on cream in the light one — the shadow was
+          // the only reason anything showed at all. The shadow stays, because
+          // there is a photograph behind this feed, but the colour has to be a
+          // foreground one.
+          fontSize: 11, color: 'var(--bone)', fontWeight: 600, opacity: 0.9,
           textShadow: '0 1px 3px rgba(0,0,0,0.8)', marginBottom: 3, padding: '0 4px',
         }}>
           {msg.author_club && (

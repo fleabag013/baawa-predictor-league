@@ -144,10 +144,9 @@ export default function Dashboard() {
             </div>
 
             <div style={{ textAlign: 'center', marginTop: 26 }}>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', letterSpacing: '.04em', marginBottom: 12 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', letterSpacing: '.04em' }}>
                 BPL 2026-27 · Baawa Predictor League
               </div>
-              <ThemeToggle />
             </div>
           </>
         ) : (
@@ -208,10 +207,9 @@ export default function Dashboard() {
             )}
 
             <div style={{ textAlign: 'center', marginTop: 26 }}>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', letterSpacing: '.04em', marginBottom: 12 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', letterSpacing: '.04em' }}>
                 BPL 2026-27 · Baawa Predictor League
               </div>
-              <ThemeToggle />
             </div>
           </>
         )}
@@ -220,33 +218,6 @@ export default function Dashboard() {
   )
 }
 
-/**
- * Light/dark. index.css carries a full [data-theme="light"] palette (the warm
- * original BPL colours) alongside the dark Mountain default, and main.jsx
- * re-applies the saved choice on boot — so this is only the switch.
- */
-function ThemeToggle() {
-  const [light, setLight] = useState(
-    () => document.documentElement.getAttribute('data-theme') === 'light'
-  )
-  function toggle() {
-    const next = !light
-    setLight(next)
-    if (next) {
-      document.documentElement.setAttribute('data-theme', 'light')
-      localStorage.setItem('bpl_theme', 'light')
-    } else {
-      document.documentElement.removeAttribute('data-theme')
-      localStorage.setItem('bpl_theme', 'dark')
-    }
-  }
-  return (
-    <button onClick={toggle} className="nav-btn"
-      style={{ fontSize: 12, padding: '7px 16px', borderRadius: 20, border: '1px solid var(--border)' }}>
-      {light ? '☽ Dark mode' : '☀ Light mode'}
-    </button>
-  )
-}
 
 // ── welcome card ─────────────────────────────────────────────────────────────
 
