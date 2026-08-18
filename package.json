@@ -10,7 +10,8 @@
     "db:test": "cd db && ./run_tests.sh",
     "lint": "eslint src api scripts",
     "smoke": "node scripts/smoke.mjs",
-    "test:api": "node scripts/test-reset-pin.mjs"
+    "test:api": "node scripts/test-reset-pin.mjs",
+    "test:odds": "node scripts/test-odds.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

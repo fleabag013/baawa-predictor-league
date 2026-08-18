@@ -44,6 +44,15 @@ export default function Rules() {
           <p style={p}>They cannot go on the same match. Both reset every gameweek.</p>
         </Section>
 
+        <Section title="The odds bar">
+          <p style={p}>Each unplayed fixture carries a thin bar showing what the bookmakers
+            make of it — the three percentages are their chances for a home win, a draw and an
+            away win, with the margin stripped out.</p>
+          <p style={p}>It is there for interest only. <b>Points do not change with the odds:</b> calling
+            a 4% shock is worth exactly what calling the favourite is worth. Prices refresh a
+            few times a day and stop at kickoff.</p>
+        </Section>
+
         <Section title="Locking">
           <p style={p}>Picks and chips freeze <b>60 minutes before kickoff</b>. At that moment
             everyone's picks for that match become visible, and they are posted to the Sideline.

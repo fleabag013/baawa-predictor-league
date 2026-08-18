@@ -27,6 +27,7 @@ import { createClient } from '@supabase/supabase-js'
 import { fetchFixtures, toRows } from './_fixtures.js'
 import { fetchEspnResults } from './_espn.js'
 import { sendAnnouncements, telegramConfigured } from './_telegram.js'
+import { fetchOdds, oddsConfigured } from './_odds.js'
 
 function requireEnv(name) {
   const v = process.env[name]
@@ -62,6 +63,64 @@ async function flushAnnouncements(supabase) {
     return result
   } catch (err) {
     console.warn('[sync] announcement flush threw:', err.message)
+    return null
+  }
+}
+
+/**
+ * Refresh the bookmaker prices, if they are due.
+ *
+ * Runs on both sync paths for the same reason the announcement flush does: the
+ * odds feed has nothing to do with whether football-data is up, and tying them
+ * together would mean an outage in one silently stops the other.
+ *
+ * Three things worth knowing about the stamping:
+ *
+ *   - odds_due() decides, not this function. The cadence is a property of the
+ *     data (how close the next kickoff is), so it belongs with the data.
+ *   - The clock is stamped even when nothing matched. Bookmakers only post
+ *     prices a week or two out, so a successful fetch legitimately updates zero
+ *     rows in August, and treating that as "not refreshed yet" would burn the
+ *     whole monthly allowance in days.
+ *   - It is also stamped when the API answers with an error status. A wrong key
+ *     returning 401 every fifteen minutes forever is not a retry strategy.
+ *     A network timeout is different — that one does retry.
+ *
+ * Never throws.
+ */
+async function refreshOdds(supabase) {
+  if (!oddsConfigured()) return null
+  try {
+    const { data: due, error: dueErr } = await supabase.rpc('odds_due')
+    if (dueErr) {
+      console.warn('[sync] odds_due failed:', dueErr.message)
+      return null
+    }
+    if (due !== true) return { skipped: 'not due' }
+
+    let rows = [], remaining = null
+    try {
+      ;({ rows, remaining } = await fetchOdds())
+    } catch (err) {
+      const answered = /^odds HTTP/.test(err.message)
+      console.warn(`[sync] odds fetch failed${answered ? ' (backing off)' : ''}:`, err.message)
+      if (answered) await supabase.rpc('mark_odds_refreshed')
+      return { error: err.message }
+    }
+
+    const { data, error } = await supabase.rpc('sync_odds', { p_rows: rows })
+    await supabase.rpc('mark_odds_refreshed')
+    if (error) {
+      console.error('[sync] sync_odds rpc failed:', error.message)
+      return { error: error.message }
+    }
+    if (data?.unmatched > 0) {
+      console.warn(`[sync] odds: ${data.unmatched} priced fixtures matched nothing — check team_aliases`)
+    }
+    if (remaining != null) console.log(`[sync] odds credits remaining this month: ${remaining}`)
+    return { ...data, credits_remaining: remaining }
+  } catch (err) {
+    console.warn('[sync] odds refresh threw:', err.message)
     return null
   }
 }
@@ -117,12 +176,14 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: err.message, dbError: error.message })
     }
     const announced = await flushAnnouncements(supabase)
+    const odds = await refreshOdds(supabase)
 
     return res.status(err.retryable ? 429 : 502).json({
       error: err.message,
       ranWithoutFeed: true,
       espnFallback: espn,
       announced,
+      odds,
       ...data,
     })
   }
@@ -143,7 +204,8 @@ export default async function handler(req, res) {
   }
 
   const announced = await flushAnnouncements(supabase)
+  const odds = await refreshOdds(supabase)
 
   console.log('[sync] ok', JSON.stringify(data), `${Date.now() - started}ms`)
-  return res.status(200).json({ ok: true, ms: Date.now() - started, announced, ...data })
+  return res.status(200).json({ ok: true, ms: Date.now() - started, announced, odds, ...data })
 }

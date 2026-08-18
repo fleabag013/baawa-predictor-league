@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import TeamCrest from './TeamCrest'
+import OddsBar from './OddsBar'
 import { formatKickoffIST } from '../utils/time'
 import { formatCountdown, msUntilLock, isMatchLocked, isFinished } from '../services/predictions'
 
@@ -100,6 +101,10 @@ export default function MatchCard({
 
         <Team name={match.away} logo={match.away_logo} align="flex-end" />
       </div>
+
+      {/* The market's read on the fixture. Hidden once it is over — the result
+          is right there, and the odds beside it would just be noise. */}
+      {!finished && <OddsBar match={match} />}
 
       {/* chips + save status */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, gap: 8 }}>

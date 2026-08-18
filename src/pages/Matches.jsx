@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
+import OddsBar from '../components/OddsBar'
 import { formatKickoffIST } from '../utils/time'
 import { getLeagues, getLeagueMatches, isFinished } from '../services/predictions'
 
@@ -56,17 +57,21 @@ export default function Matches() {
             </div>
             {byGw[gw].map(m => (
               <div key={m.id} style={{
-                display: 'flex', alignItems: 'center', gap: 10,
                 background: 'var(--card)', border: '1px solid var(--border)',
                 borderRadius: 10, padding: '10px 14px', marginBottom: 6,
               }}>
-                <TeamCrest src={m.home_logo} alt={m.home} size={22} />
-                <span style={{ flex: 1, fontSize: 13 }}>{m.home}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: isFinished(m) ? 'var(--text)' : 'var(--text-muted)', minWidth: 54, textAlign: 'center' }}>
-                  {isFinished(m) ? `${m.home_score}–${m.away_score}` : formatKickoffIST(m.kickoff).split(' · ').slice(-1)[0]}
-                </span>
-                <span style={{ flex: 1, fontSize: 13, textAlign: 'right' }}>{m.away}</span>
-                <TeamCrest src={m.away_logo} alt={m.away} size={22} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <TeamCrest src={m.home_logo} alt={m.home} size={22} />
+                  <span style={{ flex: 1, fontSize: 13 }}>{m.home}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: isFinished(m) ? 'var(--text)' : 'var(--text-muted)', minWidth: 54, textAlign: 'center' }}>
+                    {isFinished(m) ? `${m.home_score}–${m.away_score}` : formatKickoffIST(m.kickoff).split(' · ').slice(-1)[0]}
+                  </span>
+                  <span style={{ flex: 1, fontSize: 13, textAlign: 'right' }}>{m.away}</span>
+                  <TeamCrest src={m.away_logo} alt={m.away} size={22} />
+                </div>
+                {/* Bar only on this page: the fixture list is long, and three
+                    percentages per row would drown the fixtures themselves. */}
+                {!isFinished(m) && <OddsBar match={m} compact />}
               </div>
             ))}
           </div>

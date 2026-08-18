@@ -152,5 +152,40 @@ with checks as (
          case when (select count(*) from team_aliases) >= 20
               then 'OK — ' || (select count(*) from team_aliases) || ' aliases'
               else 'CHECK — only ' || (select count(*) from team_aliases) || ' aliases seeded' end
+
+  -- 15. Odds. Two separate questions, deliberately: whether the fetch is
+  --     running at all, and whether it is finding fixtures to price. A feed
+  --     that answers every time but matches nothing looks healthy from the
+  --     outside and shows an empty bar to every player.
+  union all select 15, 'odds fetch',
+         case when to_regprocedure('odds_due()') is null
+                then 'CHECK — run db/migrations/0021_match_odds.sql'
+              when (select odds_refreshed_at from settings) is null
+                then 'CHECK — odds have never been fetched. Is ODDS_API_KEY set in Vercel?'
+              when (select odds_refreshed_at from settings) < now() - interval '2 days'
+                then 'CHECK — last fetched '
+                     || date_trunc('hour', now() - (select odds_refreshed_at from settings))
+                     || ' ago. The key may have expired or the allowance run out.'
+              else 'OK — last fetched '
+                   || to_char((select odds_refreshed_at from settings)
+                              at time zone 'Asia/Kolkata', 'DD Mon HH24:MI') || ' IST' end
+
+  union all select 16, 'odds coverage',
+         case when to_regprocedure('odds_due()') is null
+                then 'CHECK — run db/migrations/0021_match_odds.sql'
+              when (select count(*) from matches
+                     where kickoff between now() and now() + interval '7 days'
+                       and status <> 'finished') = 0
+                then 'OK — no fixtures in the next week to price'
+              else (select case when priced = 0
+                      then 'CHECK — none of the ' || total
+                           || ' fixtures in the next week are priced. Unmatched club names?'
+                      else 'OK — ' || priced || ' of ' || total
+                           || ' fixtures in the next week are priced' end
+                      from (select count(*) as total,
+                                   count(*) filter (where odds_home is not null) as priced
+                              from matches
+                             where kickoff between now() and now() + interval '7 days'
+                               and status <> 'finished') x) end
 )
 select item, verdict from checks order by n;
