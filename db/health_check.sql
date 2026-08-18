@@ -101,9 +101,11 @@ with checks as (
                  + (select count(*) from league_entries where paid and paid_announced_at is null) = 0
                 then 'OK — nothing waiting to be announced'
               else 'CHECK — '
-                   || (select count(*) from players where announced_at is null) || ' signup(s) and '
+                   || (select count(*) from players where announced_at is null) || ' signup(s), '
                    || (select count(*) from league_entries where paid and paid_announced_at is null)
-                   || ' payment(s) unannounced. Is the bot reachable from Vercel?' end
+                   || ' payment(s), '
+                   || (select count(*) from match_changes where announced_at is null)
+                   || ' fixture move(s) unannounced. Is the bot reachable from Vercel?' end
 
   -- 11. The QR image and the entry fee must agree, or everyone pays the wrong
   --     amount. The QR encodes a fixed sum and can only be changed by making a

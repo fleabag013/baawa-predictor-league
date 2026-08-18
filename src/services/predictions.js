@@ -150,6 +150,24 @@ export async function getCurrentLeague() {
  * `hasPaid` from AuthContext, which calls has_paid_entry() — a SECURITY DEFINER
  * function scoped to auth.uid() that cannot be pointed at the wrong row.
  */
+/**
+ * The prize split, from the table that actually decides the payouts.
+ *
+ * Both the leaderboard and the rules page used to hardcode these percentages,
+ * and the leaderboard derived its rupee figures from its own copy. So changing
+ * the admin cut moved the money and left the screens quoting the old numbers —
+ * showing a third-place prize that did not match what league_payouts() would
+ * pay. One source, or the screens will drift from the bank again.
+ */
+export async function getPrizeSplit() {
+  const { data, error } = await supabase
+    .from('prize_split')
+    .select('admin_pc, first_pc, second_pc, third_pc')
+    .maybeSingle()
+  if (error) throw friendly(error, 'Could not load the prize split.')
+  return data ?? null
+}
+
 export async function getMyEntries() {
   const { data: auth } = await supabase.auth.getUser()
   const uid = auth?.user?.id

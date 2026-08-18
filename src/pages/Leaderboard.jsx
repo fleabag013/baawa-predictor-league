@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
-import { getCurrentLeague, getStandings, getMyEntries } from '../services/predictions'
+import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit } from '../services/predictions'
 
 /**
  * Per-league standings.
@@ -13,7 +13,7 @@ import { getCurrentLeague, getStandings, getMyEntries } from '../services/predic
  * page. This reads a server-side `standings` view. Nothing is computed here and
  * nothing is written back.
  *
- * Prize percentages are of the TOTAL pot (admin 15 / 1st 50 / 2nd 25 / 3rd 10),
+ * Prize percentages are of the TOTAL pot and are read from prize_split,
  * one denominator. The old page showed a "distributable" figure of
  * `players × 500 × 0.9` and then percentages of *that*, which is the
  * two-denominator confusion the rebuild set out to remove.
@@ -28,12 +28,15 @@ function agoLabel(ts) {
   return h === 1 ? '1 hour ago' : `${h} hours ago`
 }
 
-const PRIZES = [
-  { place: '1st', pc: 50, color: '#FB923C' },
-  { place: '2nd', pc: 25, color: '#8A9E8D' },
-  { place: '3rd', pc: 10, color: '#A89880' },
+// Colours only. The percentages come from prize_split — they used to live here
+// as constants, and the rupee figures below were computed from them, so an admin
+// changing the split moved the money while this screen kept quoting the old
+// numbers. Nothing about the payout may be written down twice.
+const PRIZE_STYLE = [
+  { place: '1st', key: 'first_pc',  color: '#FB923C' },
+  { place: '2nd', key: 'second_pc', color: '#8A9E8D' },
+  { place: '3rd', key: 'third_pc',  color: '#A89880' },
 ]
-const ADMIN_PC = 15
 
 export default function Leaderboard() {
   const nav = useNavigate()
@@ -44,6 +47,7 @@ export default function Leaderboard() {
   const [paidCount, setPaidCount] = useState(0)
   const [loading,  setLoading]  = useState(true)
   const [fetchedAt, setFetchedAt] = useState(null)
+  const [split, setSplit] = useState(null)
   const [, setTick] = useState(0)   // re-render so "X mins ago" stays honest
 
   // Standings are recomputed server-side by the sync, not here — so this only
@@ -60,14 +64,16 @@ export default function Leaderboard() {
       try {
         const lg = await getCurrentLeague()
         if (!lg || !active) return
-        const [standings, entries] = await Promise.all([
+        const [standings, entries, prizeSplit] = await Promise.all([
           getStandings(lg.id),
           getMyEntries(),
+          getPrizeSplit(),
         ])
         if (!active) return
         setLeague(lg)
         setRows(standings)
         setPaidCount(standings.length)
+        setSplit(prizeSplit)
         setFetchedAt(Date.now())
         void entries
       } catch (err) {
@@ -126,18 +132,23 @@ export default function Leaderboard() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {PRIZES.map(p => (
-                <div key={p.place} style={{ background: 'var(--card-hover)', borderRadius: 10, padding: '10px 12px', textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{p.place}</div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 16, color: p.color }}>
-                    ₹{Math.floor(pot * p.pc / 100).toLocaleString('en-IN')}
+              {PRIZE_STYLE.map(p => {
+                const pc = split?.[p.key]
+                return (
+                  <div key={p.place} style={{ background: 'var(--card-hover)', borderRadius: 10, padding: '10px 12px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{p.place}</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 16, color: p.color }}>
+                      {pc == null ? '—' : `₹${Math.floor(pot * pc / 100).toLocaleString('en-IN')}`}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                      {pc == null ? '' : `(${pc}%)`}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>({p.pc}%)</div>
-                </div>
-              ))}
+                )
+              })}
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'center', marginTop: 8 }}>
-              Admin {ADMIN_PC}% · all percentages are of the total pot · tied places split the pooled prizes
+              {split ? `Admin ${split.admin_pc}% · ` : ''}all percentages are of the total pot · tied places split the pooled prizes
             </div>
           </div>
         )}

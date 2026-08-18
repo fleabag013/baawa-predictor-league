@@ -81,6 +81,36 @@ function paymentMessage(p) {
        + `${p.paid_count} paid · pot ₹${inr(p.pot)} · prize money ₹${inr(p.prize_money)}`
 }
 
+function istFull(iso) {
+  if (!iso) return ''
+  return new Date(iso).toLocaleString('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short',
+    hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata',
+  })
+}
+
+/**
+ * A fixture has moved.
+ *
+ * This is the one announcement that asks the admin to DO something. The feed
+ * keeps calling a rearranged Premier League game by its original matchweek, so
+ * only a human can decide whether the match still belongs in that gameweek —
+ * and if it does not, the admin panel's "Move a fixture" is the lever.
+ */
+function scheduleMessage(s) {
+  const lines = [
+    `📅 <b>Fixture moved</b> — ${esc(s.match)}`,
+    `${istFull(s.old_kickoff)}  →  <b>${istFull(s.new_kickoff)}</b> IST`,
+  ]
+  if (s.gameweek_changed) {
+    lines.push(`Gameweek GW${s.old_gameweek} → <b>GW${s.new_gameweek}</b> (${esc(s.league)}).`)
+    lines.push('Picks and chips on it were cleared — everyone picks it again.')
+  } else {
+    lines.push(`Still GW${s.new_gameweek} (${esc(s.league)}) — check whether it belongs there.`)
+  }
+  return lines.join('\n')
+}
+
 /**
  * Send everything in a claim_announcements() result.
  *
@@ -93,7 +123,8 @@ function paymentMessage(p) {
 export async function sendAnnouncements(claim) {
   const signups  = claim?.signups  ?? []
   const payments = claim?.payments ?? []
-  if (!signups.length && !payments.length) return { sent: 0, failed: 0 }
+  const schedule = claim?.schedule ?? []
+  if (!signups.length && !payments.length && !schedule.length) return { sent: 0, failed: 0 }
 
   let sent = 0, failed = 0
   for (const s of signups) {
@@ -101,6 +132,9 @@ export async function sendAnnouncements(claim) {
   }
   for (const p of payments) {
     ;(await sendTelegram(paymentMessage(p)) ? sent++ : failed++)
+  }
+  for (const s of schedule) {
+    ;(await sendTelegram(scheduleMessage(s)) ? sent++ : failed++)
   }
   // A claimed row is never re-claimed, so a failure here is a message the admin
   // will not get. Log loudly enough to find it in the Vercel logs afterwards.
