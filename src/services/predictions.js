@@ -328,6 +328,99 @@ export async function getPlayerHistory(playerId) {
   return data ?? []
 }
 
+/**
+ * Which leagues a player has played picks in — the tab strip on their profile.
+ *
+ * Asked for separately from the picks themselves so opening a profile does not
+ * drag a season's worth of rows across the wire before it can draw a tab.
+ */
+export async function getPickLeagues(playerId) {
+  const { data, error } = await supabase.rpc('player_pick_leagues', { p_player_id: playerId })
+  if (error) throw friendly(error, 'Could not load their leagues.')
+  return data ?? []
+}
+
+/**
+ * One league's worth of played picks, oldest first.
+ *
+ * Only picks on matches that have locked come back, and for anyone but you that
+ * is enforced in the database, not here — see player_picks in 0022. A filter
+ * written in this file would be one refactor away from being dropped.
+ */
+export async function getPlayerPicks(playerId, leagueId) {
+  const { data, error } = await supabase
+    .from('player_picks')
+    .select('match_id, gameweek, kickoff, home, away, home_logo, away_logo, '
+          + 'home_score, away_score, status, pick_home, pick_away, points, chip')
+    .eq('player_id', playerId)
+    .eq('league_id', leagueId)
+    .order('gameweek')
+    .order('kickoff')
+  if (error) throw friendly(error, 'Could not load their picks.')
+  return data ?? []
+}
+
+// ── the real Premier League ──────────────────────────────────────────────────
+
+/**
+ * The actual league table. Not to be confused with getStandings(), which is the
+ * predictor league's own leaderboard — these two words mean different things in
+ * this app and always will.
+ */
+export async function getLeagueTable() {
+  const { data, error } = await supabase
+    .from('pl_standings')
+    .select('club, position, played, won, drawn, lost, goals_for, goals_against, '
+          + 'goal_difference, points, crest, updated_at')
+    .order('position')
+  if (error) throw friendly(error, 'Could not load the league table.')
+  return data ?? []
+}
+
+/** Last five results per club, most recent character first. */
+export async function getClubForm() {
+  const { data, error } = await supabase.from('club_form').select('club, form, games')
+  if (error) throw friendly(error, 'Could not load form.')
+  return Object.fromEntries((data ?? []).map(r => [r.club, r.form]))
+}
+
+/**
+ * Everything the dashboard needs about the club a player supports: where they
+ * are in the table, what they last did, and who is next.
+ *
+ * Three small reads rather than one clever join. The three answers come from
+ * two different feeds on two different refresh clocks, and any one of them can
+ * legitimately be missing — no table yet in August, no last result on the
+ * opening weekend, no next fixture in May. A join would turn any one of those
+ * into no card at all.
+ */
+export async function getClubSnapshot(club) {
+  if (!club) return null
+  const nowIso = new Date().toISOString()
+
+  const [table, last, next] = await Promise.all([
+    supabase.from('pl_standings')
+      .select('position, played, won, drawn, lost, points, goal_difference, crest')
+      .eq('club', club).maybeSingle(),
+    supabase.from('matches')
+      .select('home, away, home_logo, away_logo, home_score, away_score, kickoff')
+      .or(`home.eq.${club},away.eq.${club}`)
+      .eq('status', 'finished')
+      .order('kickoff', { ascending: false }).limit(1).maybeSingle(),
+    supabase.from('matches')
+      .select('home, away, home_logo, away_logo, kickoff, gameweek')
+      .or(`home.eq.${club},away.eq.${club}`)
+      .gt('kickoff', nowIso)
+      .order('kickoff', { ascending: true }).limit(1).maybeSingle(),
+  ])
+
+  return {
+    table: table.data ?? null,
+    last:  last.data  ?? null,
+    next:  next.data  ?? null,
+  }
+}
+
 // ── time helpers ─────────────────────────────────────────────────────────────
 
 export const LOCK_MINUTES = 60

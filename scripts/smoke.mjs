@@ -22,7 +22,7 @@ const errors = []
 page.on('pageerror', e => errors.push(e.message))
 
 const routes = ['/', '/login', '/signup', '/rules', '/dashboard', '/predictions',
-                '/picks-left', '/leaderboard', '/fixtures', '/sidelines',
+                '/picks-left', '/leaderboard', '/fixtures', '/table', '/sidelines',
                 '/payment', '/admin', '/player/00000000-0000-0000-0000-000000000001']
 
 let bad = 0

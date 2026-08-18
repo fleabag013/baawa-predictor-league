@@ -7,6 +7,7 @@ import { getPlayerHistory, getClubs } from '../services/predictions'
 import { changePin, updateClub } from '../services/auth'
 import TeamCrest from '../components/TeamCrest'
 import PinInput from '../components/PinInput'
+import PastPicks from '../components/PastPicks'
 
 /**
  * A player's page: who they are, and every league they have finished.
@@ -221,6 +222,8 @@ export default function PlayerProfile() {
           <Stat label="Podiums" value={podiums} />
           <Stat label="Best" value={best ? `#${best}` : '–'} />
         </div>
+
+        <PastPicks playerId={playerId} isMe={isMe} username={player?.username} />
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px 18px' }}>
           <h2 style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent)', margin: '0 0 12px' }}>

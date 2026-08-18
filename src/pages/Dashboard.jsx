@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import { signOut, changeUsername, setTagline, updateClub } from '../services/auth'
 import TeamCrest from '../components/TeamCrest'
+import ClubStrip from '../components/ClubStrip'
 import {
   getCurrentLeague, getLeagueMatches, getMyPredictions, getMyChips,
   getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs,
@@ -112,6 +113,10 @@ export default function Dashboard() {
 
         <WelcomeCard joined={joined} paid={paid} onNotice={setNotice} />
 
+        {/* Directly under the welcome card, so the badge you pick on the line
+            above turns into something on the line below. */}
+        <ClubStrip club={profile?.club} crest={profile?.club_crest} />
+
         {!league ? (
           <Panel>
             <Empty glyph="⏳" title="No league yet"
@@ -139,6 +144,8 @@ export default function Dashboard() {
             <div style={{ marginTop: 12 }}>
               <NavRow to="/leaderboard" glyph="📊" title="Leaderboard"
                 sub="Standings and the prize pool — open to everyone" />
+              <NavRow to="/table" glyph="🏆" title="Premier League Table"
+                sub="The real one — your club highlighted, with form" />
               <NavRow to="/rules" glyph="📖" title="Rules"
                 sub="Scoring, chips, tiebreaks & prizes" />
             </div>
@@ -197,6 +204,8 @@ export default function Dashboard() {
               sub="Banter, bragging rights, and every locked pick sheet" />
             <NavRow to="/fixtures" glyph="📅" title="Matches"
               sub="All fixtures grouped by gameweek" />
+            <NavRow to="/table" glyph="🏆" title="Premier League Table"
+              sub="The real one — your club highlighted, with form" />
             <NavRow to={`/player/${user.id}`} glyph="👤" title="Your Profile"
               sub="Past leagues, finishes & career points" />
             <NavRow to="/rules" glyph="📖" title="Rules"

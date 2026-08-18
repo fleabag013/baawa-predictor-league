@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import TeamCrest from './TeamCrest'
 import OddsBar from './OddsBar'
+import FormDots from './FormDots'
 import { formatKickoffIST } from '../utils/time'
 import { formatCountdown, msUntilLock, isMatchLocked, isFinished } from '../services/predictions'
 
@@ -24,7 +25,7 @@ const CHIPS = {
 export default function MatchCard({
   match, now = Date.now(), prediction, chip,
   jokerUsedElsewhere, wildcardUsedElsewhere,
-  saving, readOnly, onScoreChange, onChip, onStatsClick,
+  saving, readOnly, onScoreChange, onChip, onStatsClick, form = {},
 }) {
   const locked   = isMatchLocked(match, now) || readOnly
   const finished = isFinished(match)
@@ -85,7 +86,7 @@ export default function MatchCard({
 
       {/* teams + score */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <Team name={match.home} logo={match.home_logo} align="flex-start" />
+        <Team name={match.home} logo={match.home_logo} align="flex-start" form={form[match.home]} />
 
         {locked || finished ? (
           <ReadOnlyScore match={match} prediction={prediction} finished={finished} />
@@ -99,7 +100,7 @@ export default function MatchCard({
           </div>
         )}
 
-        <Team name={match.away} logo={match.away_logo} align="flex-end" />
+        <Team name={match.away} logo={match.away_logo} align="flex-end" form={form[match.away]} />
       </div>
 
       {/* The market's read on the fixture. Hidden once it is over — the result
@@ -147,7 +148,7 @@ export default function MatchCard({
   )
 }
 
-function Team({ name, logo, align }) {
+function Team({ name, logo, align, form }) {
   return (
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: align, gap: 4 }}>
       <TeamCrest src={logo} alt={name} size={32} />
@@ -156,6 +157,9 @@ function Team({ name, logo, align }) {
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%',
         textAlign: align === 'flex-end' ? 'right' : 'left',
       }}>{name}</span>
+      {/* Nothing at all before a club has played, rather than five grey blanks
+          that read as five draws. */}
+      {form && <FormDots form={form} size={12} />}
     </div>
   )
 }

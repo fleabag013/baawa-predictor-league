@@ -6,7 +6,7 @@ import MatchCard from '../components/MatchCard'
 import MatchStatsPanel from '../components/MatchStatsPanel'
 import {
   getCurrentLeague, getLeagueMatches, getMyPredictions, getMyChips,
-  savePrediction, placeChip, clearChip,
+  savePrediction, placeChip, clearChip, getClubForm,
   isMatchLocked, isFinished, msUntilLock,
 } from '../services/predictions'
 import { pickActiveGameweek } from '../utils/gameweek'
@@ -46,6 +46,16 @@ export default function Predictions() {
   const [notice,      setNotice]      = useState('')
   const [now,         setNow]         = useState(Date.now())
   const [statsFor,    setStatsFor]    = useState(null)
+
+  // Form for both clubs on every card. One fetch for the whole page — twenty
+  // rows covering the division, not one request per fixture.
+  const [form, setForm] = useState({})
+  useEffect(() => {
+    let active = true
+    getClubForm().then(f => { if (active) setForm(f) })
+      .catch(err => console.warn('[predictions] form unavailable:', err.message))
+    return () => { active = false }
+  }, [])
 
   const localRef  = useRef({})
   const timersRef = useRef({})
@@ -289,7 +299,7 @@ export default function Predictions() {
               wildcardUsedElsewhere={!!gwChips.wildcard && gwChips.wildcard !== m.id}
               saving={status[m.id]}
               onScoreChange={(side, v) => handleScoreChange(m.id, side, v)}
-              onChip={kind => handleChip(kind, m)} />
+              onChip={kind => handleChip(kind, m)} form={form} />
           ))}
 
           {ended.length > 0 && (

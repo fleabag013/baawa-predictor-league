@@ -2,7 +2,7 @@
 -- Baawa Predictor League — Premier League 2026-27
 -- COMPLETE SETUP. Paste this whole file into the Supabase SQL editor and run it.
 --
--- Migrations 0001-0021 concatenated in order. Running it on a fresh Supabase
+-- Migrations 0001-0023 concatenated in order. Running it on a fresh Supabase
 -- project gives you the full schema, RLS, scoring, sync and the six leagues.
 --
 -- Do NOT run db/00_supabase_stub.sql on Supabase — that exists only so the test
@@ -3951,4 +3951,277 @@ comment on function sync_odds(jsonb) is
 
 -- Server-side only. The browser reads the columns; it never writes them.
 revoke execute on function sync_odds(jsonb), mark_odds_refreshed()
+  from authenticated, anon, public;
+
+
+-- ###########################################################################
+-- ## 0022_past_picks.sql
+-- ###########################################################################
+
+-- =============================================================================
+-- Migration 0022 — past predictions, per league and gameweek
+--
+-- The profile already shows how a player FINISHED each league. This is the
+-- layer underneath: what they actually picked, match by match, and what it was
+-- worth.
+--
+-- ── Why this cannot leak an unlocked pick ──────────────────────────────────
+-- Two independent guards, either of which would be enough:
+--
+--   1. `where m.lock_at <= now()` in the view body.
+--   2. security_invoker = true, so predictions_read from 0002 still applies to
+--      whoever is querying — your own picks always, everyone else's only after
+--      their match has locked.
+--
+-- The second is the one that matters. A view without it runs as its owner,
+-- which is postgres, which bypasses RLS entirely — and this view is queried
+-- with an arbitrary player_id straight from the URL. That combination is
+-- exactly how a "view someone's profile" page becomes a way to read the
+-- favourite's picks an hour before kickoff.
+-- =============================================================================
+
+create or replace view player_picks
+with (security_invoker = true) as
+select p.player_id,
+       m.league_id,
+       l.name       as league_name,
+       l.sequence   as league_sequence,
+       m.gameweek,
+       m.id         as match_id,
+       m.kickoff,
+       m.home, m.away,
+       m.home_logo, m.away_logo,
+       m.home_score, m.away_score,
+       m.status,
+       p.home_score as pick_home,
+       p.away_score as pick_away,
+       p.points,
+       c.kind       as chip
+  from predictions p
+  join matches m on m.id = p.match_id
+  join leagues l on l.id = m.league_id
+  left join chips c on c.match_id = p.match_id and c.player_id = p.player_id
+ where m.lock_at <= now();
+
+comment on view player_picks is
+  'Locked picks with the result beside them. security_invoker keeps predictions_read in force — never drop it, this view is queried with a player_id taken from the URL.';
+
+grant select on player_picks to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- Which leagues a player has picks in, for the tab strip.
+--
+-- A separate call rather than deriving the tabs from the rows, so opening a
+-- profile does not pull every pick of every league before it can draw anything.
+-- Over a full season that is 380 rows for one tab's worth of reading.
+--
+-- Not SECURITY DEFINER: it must see exactly what the caller is allowed to see,
+-- which for another player is their locked picks only.
+-- -----------------------------------------------------------------------------
+create or replace function player_pick_leagues(p_player_id uuid)
+returns table (
+  league_id       bigint,
+  league_name     text,
+  league_sequence integer,
+  picks           integer,
+  points          integer
+)
+language sql
+stable
+as $$
+  select league_id, league_name, league_sequence,
+         count(*)::integer,
+         coalesce(sum(points), 0)::integer
+    from player_picks
+   where player_id = p_player_id
+   group by league_id, league_name, league_sequence
+   order by league_sequence;
+$$;
+
+grant execute on function player_pick_leagues(uuid) to authenticated;
+
+
+-- ###########################################################################
+-- ## 0023_standings_and_form.sql
+-- ###########################################################################
+
+-- =============================================================================
+-- Migration 0023 — the real Premier League table, and recent form
+--
+-- Two different things that look like one:
+--
+--   pl_standings  comes from football-data.org, because a league table cannot
+--                 be derived from results alone. Points deductions are handed
+--                 down mid-season (Everton, Forest, both in living memory) and
+--                 nothing in our fixture list records one. A table we computed
+--                 ourselves would be confidently wrong for months.
+--
+--   club_form     is computed from our own finished matches, because it CAN be,
+--                 and because the alternative is trusting a `form` string whose
+--                 ordering is undocumented. Getting that backwards shows a club
+--                 on a three-game losing run as being in fine touch, and it
+--                 would look plausible enough to survive.
+-- =============================================================================
+
+create table if not exists pl_standings (
+  club            text primary key,
+  position        integer not null,
+  played          integer not null default 0,
+  won             integer not null default 0,
+  drawn           integer not null default 0,
+  lost            integer not null default 0,
+  goals_for       integer not null default 0,
+  goals_against   integer not null default 0,
+  goal_difference integer not null default 0,
+  points          integer not null default 0,
+  crest           text,
+  updated_at      timestamptz not null default now()
+);
+
+-- No foreign key to clubs(name), deliberately. The two are filled by different
+-- feeds on different schedules, and a promoted side can appear in one before
+-- the other. A constraint here would turn "the table arrived first" into a
+-- failed sync rather than a row that resolves itself fifteen minutes later.
+
+alter table pl_standings enable row level security;
+create policy pl_standings_read on pl_standings
+  for select to anon, authenticated using (true);
+revoke all on pl_standings from authenticated, anon;
+grant select on pl_standings to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- Recent form, from results we already hold.
+--
+-- Most recent match FIRST, so the string reads left to right as "latest, then
+-- older" — the way every form guide on television does.
+-- -----------------------------------------------------------------------------
+create or replace view club_form
+with (security_invoker = true) as
+with results as (
+  select home as club, kickoff,
+         case when home_score > away_score then 'W'
+              when home_score = away_score then 'D'
+              else 'L' end as r
+    from matches
+   where status = 'finished' and home_score is not null and away_score is not null
+  union all
+  select away, kickoff,
+         case when away_score > home_score then 'W'
+              when away_score = home_score then 'D'
+              else 'L' end
+    from matches
+   where status = 'finished' and home_score is not null and away_score is not null
+),
+ranked as (
+  select club, r, row_number() over (partition by club order by kickoff desc) as n
+    from results
+)
+select club,
+       string_agg(r, '' order by n) as form,
+       count(*)::integer            as games
+  from ranked
+ where n <= 5
+ group by club;
+
+comment on view club_form is
+  'Last five results per club, most recent character first. Derived from finished matches, not from the feed.';
+
+grant select on club_form to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- Refresh clock, same shape as the odds one in 0021.
+--
+-- Half-hourly. The table only moves when a match finishes, and football-data
+-- allows ten calls a minute, so this is nowhere near any limit — the interval
+-- exists to keep the sync tick cheap, not to ration anything.
+-- -----------------------------------------------------------------------------
+alter table settings add column if not exists standings_refreshed_at timestamptz;
+
+create or replace function standings_due()
+returns boolean
+language sql
+stable
+as $$
+  select coalesce(
+    (select standings_refreshed_at from settings) < now() - interval '30 minutes',
+    true);
+$$;
+
+create or replace function mark_standings_refreshed()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update settings set standings_refreshed_at = now();
+$$;
+
+-- -----------------------------------------------------------------------------
+-- Apply a table.
+--
+-- Replaces rather than merges: at the end of a season clubs are relegated, and
+-- a merge would leave last year's bottom three sitting in the table for ever.
+-- The delete is scoped to clubs absent from THIS payload, so an empty or
+-- malformed response cannot empty the table — it returns 0 and changes nothing.
+-- -----------------------------------------------------------------------------
+create or replace function sync_standings(p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_in integer; v_result jsonb;
+begin
+  select count(*) into v_in from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb));
+  if v_in = 0 then
+    return jsonb_build_object('received', 0, 'applied', 0, 'removed', 0);
+  end if;
+
+  with incoming as (
+    select nullif(x->>'club','')                as club,
+           (x->>'position')::integer            as position,
+           coalesce((x->>'played')::integer, 0) as played,
+           coalesce((x->>'won')::integer, 0)    as won,
+           coalesce((x->>'drawn')::integer, 0)  as drawn,
+           coalesce((x->>'lost')::integer, 0)   as lost,
+           coalesce((x->>'goals_for')::integer, 0)     as goals_for,
+           coalesce((x->>'goals_against')::integer, 0) as goals_against,
+           coalesce((x->>'points')::integer, 0) as points,
+           nullif(x->>'crest','')               as crest
+      from jsonb_array_elements(p_rows) x
+     where nullif(x->>'club','') is not null
+       and (x->>'position') is not null
+  ),
+  upserted as (
+    insert into pl_standings as s
+      (club, position, played, won, drawn, lost,
+       goals_for, goals_against, goal_difference, points, crest, updated_at)
+    select club, position, played, won, drawn, lost,
+           goals_for, goals_against, goals_for - goals_against, points, crest, now()
+      from incoming
+    on conflict (club) do update set
+      position = excluded.position, played = excluded.played,
+      won = excluded.won, drawn = excluded.drawn, lost = excluded.lost,
+      goals_for = excluded.goals_for, goals_against = excluded.goals_against,
+      goal_difference = excluded.goal_difference, points = excluded.points,
+      -- coalesce, so a payload without a crest never blanks a stored one
+      crest = coalesce(excluded.crest, s.crest),
+      updated_at = now()
+    returning 1
+  ),
+  removed as (
+    delete from pl_standings
+     where club not in (select club from incoming)
+    returning 1
+  )
+  select jsonb_build_object(
+           'received', (select count(*) from incoming),
+           'applied',  (select count(*) from upserted),
+           'removed',  (select count(*) from removed)
+         ) into v_result;
+  return v_result;
+end;
+$$;
+
+revoke execute on function sync_standings(jsonb), mark_standings_refreshed()
   from authenticated, anon, public;

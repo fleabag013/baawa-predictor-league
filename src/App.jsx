@@ -12,6 +12,7 @@ import Predictions from './pages/Predictions'
 import PicksLeft from './pages/PicksLeft'
 import Leaderboard from './pages/Leaderboard'
 import Matches from './pages/Matches'
+import LeagueTable from './pages/LeagueTable'
 import Sidelines from './pages/Sidelines'
 import PlayerProfile from './pages/PlayerProfile'
 import PointsHistory from './pages/PointsHistory'
@@ -38,6 +39,9 @@ export default function App() {
           <Route path="/predictions" element={<PaidRoute><Predictions /></PaidRoute>} />
           <Route path="/picks-left"  element={<PaidRoute><PicksLeft /></PaidRoute>} />
           <Route path="/fixtures"    element={<PaidRoute><Matches /></PaidRoute>} />
+          {/* The real league table. ProtectedRoute, not PaidRoute: it is public
+              information and there is no reason to hold it behind the pot. */}
+          <Route path="/table"       element={<ProtectedRoute><LeagueTable /></ProtectedRoute>} />
           <Route path="/sidelines"   element={<PaidRoute><Sidelines /></PaidRoute>} />
           <Route path="/player/:playerId" element={<PaidRoute><PlayerProfile /></PaidRoute>} />
           <Route path="/history/:leagueId/:username" element={<PaidRoute><PointsHistory /></PaidRoute>} />

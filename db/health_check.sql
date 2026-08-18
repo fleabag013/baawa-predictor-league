@@ -187,5 +187,21 @@ with checks as (
                               from matches
                              where kickoff between now() and now() + interval '7 days'
                                and status <> 'finished') x) end
+
+  -- 17. The real league table. Distinct from the odds check above: this one
+  --     uses the football-data key, which is also what fetches the fixtures —
+  --     so a failure here and healthy fixtures means the standings endpoint
+  --     specifically, not the key.
+  union all select 17, 'league table',
+         case when to_regclass('pl_standings') is null
+                then 'CHECK — run db/migrations/0023_standings_and_form.sql'
+              when (select count(*) from pl_standings) = 0
+                then 'CHECK — no table stored yet. It fills on the first sync after the season starts.'
+              when (select standings_refreshed_at from settings) < now() - interval '6 hours'
+                then 'CHECK — table last refreshed '
+                     || date_trunc('hour', now() - (select standings_refreshed_at from settings))
+                     || ' ago'
+              else 'OK — ' || (select count(*) from pl_standings) || ' clubs, '
+                   || (select count(*) from club_form) || ' with form' end
 )
 select item, verdict from checks order by n;

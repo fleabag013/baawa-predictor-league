@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
 import OddsBar from '../components/OddsBar'
+import FormDots from '../components/FormDots'
 import { formatKickoffIST } from '../utils/time'
-import { getLeagues, getLeagueMatches, isFinished } from '../services/predictions'
+import { getLeagues, getLeagueMatches, getClubForm, isFinished } from '../services/predictions'
 
 /** Read-only fixture list, by league and gameweek. No picks, no inputs. */
 export default function Matches() {
@@ -32,6 +33,14 @@ export default function Matches() {
     for (const m of matches) (g[m.gameweek] ??= []).push(m)
     return g
   }, [matches])
+
+  const [form, setForm] = useState({})
+  useEffect(() => {
+    let active = true
+    getClubForm().then(f => { if (active) setForm(f) })
+      .catch(err => console.warn('[fixtures] form unavailable:', err.message))
+    return () => { active = false }
+  }, [])
 
   return (
     <div className="page fade-in" style={{ justifyContent: 'flex-start', paddingBottom: 88 }}>
@@ -62,11 +71,17 @@ export default function Matches() {
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <TeamCrest src={m.home_logo} alt={m.home} size={22} />
-                  <span style={{ flex: 1, fontSize: 13 }}>{m.home}</span>
+                  <span style={{ flex: 1, fontSize: 13, minWidth: 0 }}>
+                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.home}</span>
+                    {form[m.home] && <FormDots form={form[m.home]} size={11} />}
+                  </span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: isFinished(m) ? 'var(--text)' : 'var(--text-muted)', minWidth: 54, textAlign: 'center' }}>
                     {isFinished(m) ? `${m.home_score}–${m.away_score}` : formatKickoffIST(m.kickoff).split(' · ').slice(-1)[0]}
                   </span>
-                  <span style={{ flex: 1, fontSize: 13, textAlign: 'right' }}>{m.away}</span>
+                  <span style={{ flex: 1, fontSize: 13, textAlign: 'right', minWidth: 0 }}>
+                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.away}</span>
+                    {form[m.away] && <FormDots form={form[m.away]} size={11} />}
+                  </span>
                   <TeamCrest src={m.away_logo} alt={m.away} size={22} />
                 </div>
                 {/* Bar only on this page: the fixture list is long, and three

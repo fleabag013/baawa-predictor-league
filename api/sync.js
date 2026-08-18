@@ -24,7 +24,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
-import { fetchFixtures, toRows } from './_fixtures.js'
+import { fetchFixtures, toRows, fetchStandings } from './_fixtures.js'
 import { fetchEspnResults } from './_espn.js'
 import { sendAnnouncements, telegramConfigured } from './_telegram.js'
 import { fetchOdds, oddsConfigured } from './_odds.js'
@@ -125,6 +125,39 @@ async function refreshOdds(supabase) {
   }
 }
 
+/**
+ * Refresh the Premier League table, if it is due.
+ *
+ * Only ever called on the path where football-data answered for the fixtures —
+ * if that feed is down, this one is down too, and asking again inside the same
+ * tick would spend a rate-limit slot to learn nothing.
+ *
+ * Never throws. The table is decoration; a missing one must not fail a sync
+ * that has already scored everybody's picks.
+ */
+async function refreshStandings(supabase, apiKey) {
+  try {
+    const { data: due, error: dueErr } = await supabase.rpc('standings_due')
+    if (dueErr) {
+      console.warn('[sync] standings_due failed:', dueErr.message)
+      return null
+    }
+    if (due !== true) return { skipped: 'not due' }
+
+    const rows = await fetchStandings(apiKey)
+    const { data, error } = await supabase.rpc('sync_standings', { p_rows: rows })
+    await supabase.rpc('mark_standings_refreshed')
+    if (error) {
+      console.error('[sync] sync_standings rpc failed:', error.message)
+      return { error: error.message }
+    }
+    return data
+  } catch (err) {
+    console.warn('[sync] standings refresh failed:', err.message)
+    return { error: err.message }
+  }
+}
+
 // ── handler ───────────────────────────────────────────────────────────────────
 
 export default async function handler(req, res) {
@@ -205,7 +238,10 @@ export default async function handler(req, res) {
 
   const announced = await flushAnnouncements(supabase)
   const odds = await refreshOdds(supabase)
+  const standings = await refreshStandings(supabase, process.env.FOOTBALL_DATA_KEY)
 
   console.log('[sync] ok', JSON.stringify(data), `${Date.now() - started}ms`)
-  return res.status(200).json({ ok: true, ms: Date.now() - started, announced, odds, ...data })
+  return res.status(200).json({
+    ok: true, ms: Date.now() - started, announced, odds, standings, ...data,
+  })
 }
