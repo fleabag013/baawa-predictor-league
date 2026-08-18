@@ -157,6 +157,33 @@ export async function correctScore(matchId, homeScore, awayScore) {
   if (error) throw fail(error, 'correct the score')
 }
 
+/**
+ * Re-home a match into a different gameweek, and pin it there.
+ *
+ * The lever for "the league rearranged this fixture into another week".
+ * Pinning matters: without it the next sync — fifteen minutes later — would
+ * read the feed's original matchday and drag the match straight back, so the
+ * correction would look like it silently failed.
+ *
+ * Predictions travel with the match; a scoreline guess is still a scoreline
+ * guess. Chips do not, because a joker is a per-gameweek resource — carrying it
+ * across would either hand the player two jokers in the new week or leave the
+ * old week without one. The count that was dropped comes back in the result.
+ */
+export async function moveMatch(matchId, gameweek) {
+  const { data, error } = await supabase.rpc('admin_move_match', {
+    p_match_id: matchId, p_gameweek: Number(gameweek),
+  })
+  if (error) throw fail(error, 'move that match')
+  return data
+}
+
+/** Hand a pinned match back to the feed. */
+export async function unpinMatch(matchId) {
+  const { error } = await supabase.rpc('admin_unpin_match', { p_match_id: matchId })
+  if (error) throw fail(error, 'unpin that match')
+}
+
 export async function rescore(leagueId) {
   const { data, error } = await supabase.rpc('admin_rescore', { p_league_id: leagueId })
   if (error) throw fail(error, 'rescore')

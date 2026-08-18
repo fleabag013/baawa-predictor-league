@@ -60,7 +60,7 @@ end $$;
 
 -- ---------------------------------------------------------------- 9. tied payouts
 do $$
-declare r record; lid bigint; got int; total_paid int;
+declare r record; lid bigint; got int; want int; total_paid int;
 begin
   -- 9a. two tie for 1st -> 37.5% each (750), next player 3rd on 10% (200)
   select id into lid from leagues where sequence = 3;
@@ -69,48 +69,59 @@ begin
       rpad(coalesce(r.username,'-'),20), coalesce(r.rank::text,'-'),
       coalesce(r.points::text,'-'), coalesce(r.share_pc::text,'-'), r.payout;
   end loop;
+  -- Expectations are DERIVED from prize_split, not restated. An earlier version
+  -- hardcoded 750/750/200/0, so changing the admin cut broke a payout test that
+  -- had nothing to do with the change and said nothing useful about it.
+  select floor(2000 * (first_pc + second_pc) / 200.0) into want from prize_split where id;
   select payout into got from league_payouts(lid) where username='pat';
-  assert got = 750, format('9a FAILED: tied winner got %s, expected 750', got);
+  assert got = want, format('9a FAILED: tied winner got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='quin';
-  assert got = 750, format('9a FAILED: other tied winner got %s, expected 750', got);
+  assert got = want, format('9a FAILED: other tied winner got %s, expected %s', got, want);
+  select floor(2000 * third_pc / 100.0) into want from prize_split where id;
   select payout into got from league_payouts(lid) where username='rae';
-  assert got = 200, format('9a FAILED: third place got %s, expected 200', got);
+  assert got = want, format('9a FAILED: third place got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='sol';
   assert got = 0, format('9a FAILED: fourth place got %s, expected 0', got);
-  raise notice 'ok   9a two tie for 1st -> 750 / 750 / 200 / 0';
+  raise notice 'ok   9a two tie for 1st -> top two pool 1st+2nd, third paid in full';
 
   -- 9b. two tie for 2nd -> 1000, then 17.5% each (350)
   select id into lid from leagues where sequence = 4;
   select payout into got from league_payouts(lid) where username='pat';
   assert got = 1000, format('9b FAILED: winner got %s, expected 1000', got);
+  select floor(2000 * (second_pc + third_pc) / 200.0) into want from prize_split where id;
   select payout into got from league_payouts(lid) where username='quin';
-  assert got = 350, format('9b FAILED: tied 2nd got %s, expected 350', got);
+  assert got = want, format('9b FAILED: tied 2nd got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='rae';
-  assert got = 350, format('9b FAILED: other tied 2nd got %s, expected 350', got);
-  raise notice 'ok   9b two tie for 2nd -> 1000 / 350 / 350 / 0';
+  assert got = want, format('9b FAILED: other tied 2nd got %s, expected %s', got, want);
+  raise notice 'ok   9b two tie for 2nd -> they pool 2nd+3rd and split it';
 
   -- 9c. two tie for 3rd -> 1000, 500, then 5% each (100)
   select id into lid from leagues where sequence = 5;
+  select floor(2000 * third_pc / 200.0) into want from prize_split where id;
   select payout into got from league_payouts(lid) where username='rae';
-  assert got = 100, format('9c FAILED: tied 3rd got %s, expected 100', got);
+  assert got = want, format('9c FAILED: tied 3rd got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='sol';
-  assert got = 100, format('9c FAILED: other tied 3rd got %s, expected 100', got);
-  raise notice 'ok   9c two tie for 3rd -> 1000 / 500 / 100 / 100';
+  assert got = want, format('9c FAILED: other tied 3rd got %s, expected %s', got, want);
+  raise notice 'ok   9c two tie for 3rd -> half of third place each';
 
   -- 9d. three tie for 1st -> (50+25+10)/3 = 28.3333% -> floor 566 each, 4th gets nothing
   select id into lid from leagues where sequence = 6;
+  select floor(2000 * (first_pc + second_pc + third_pc) / 300.0) into want from prize_split where id;
   select payout into got from league_payouts(lid) where username='pat';
-  assert got = 566, format('9d FAILED: three-way tied winner got %s, expected 566', got);
+  assert got = want, format('9d FAILED: three-way tied winner got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='sol';
   assert got = 0, format('9d FAILED: 4th got %s with the podium pooled, expected 0', got);
-  raise notice 'ok   9d three tie for 1st -> 566 x3, nobody else paid';
+  raise notice 'ok   9d three tie for 1st -> whole podium pooled three ways, nobody else paid';
 
   -- 9e. nothing is invented or lost: payouts + admin/rounding row = the pot
   select sum(payout) into total_paid from league_payouts(lid);
   assert total_paid = 2000, format('9e FAILED: payouts sum to %s, pot is 2000', total_paid);
+  select 2000 - 3 * floor(2000 * (first_pc + second_pc + third_pc) / 300.0) into want
+    from prize_split where id;
   select payout into got from league_payouts(lid) where username = '(admin + rounding)';
-  assert got = 302, format('9e FAILED: admin+rounding row is %s, expected 302 (300 admin + 2 rounding)', got);
-  raise notice 'ok   9e everything reconciles: 566x3 + 302 = 2000, rounding visible not hidden';
+  assert got = want,
+    format('9e FAILED: admin+rounding row is %s, expected %s', got, want);
+  raise notice 'ok   9e everything reconciles to the pot, rounding visible not hidden';
 
   raise notice '== 9. payouts: tied ranks pool their prize positions and split equally';
 end $$;

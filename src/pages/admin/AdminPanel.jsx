@@ -7,7 +7,7 @@ import { pickActiveGameweek, gameweekLocksAt } from '../../utils/gameweek'
 import {
   roster, setPaid, setAdmin, setEntryFee, setLeagueStatus,
   correctScore, rescore, publishPicks, getPickStatus, getPayouts,
-  markForDeletion, cancelDeletion, purgePlayer, resetPin,
+  markForDeletion, cancelDeletion, purgePlayer, resetPin, moveMatch, unpinMatch,
 } from '../../services/admin'
 
 /**
@@ -372,6 +372,7 @@ function PlayersTab({ leagueId, run, busy }) {
 function ResultsTab({ leagueId, run, busy }) {
   const [matches, setMatches] = useState([])
   const [draft,   setDraft]   = useState({})
+  const [gwDraft, setGwDraft] = useState({})
   const reload = useCallback(() => {
     getLeagueMatches(leagueId).then(setMatches).catch(() => {})
   }, [leagueId])
@@ -379,8 +380,58 @@ function ResultsTab({ leagueId, run, busy }) {
 
   const played = matches.filter(m => new Date(m.kickoff) < Date.now())
     .sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff))
+  const upcoming = matches.filter(m => new Date(m.kickoff) >= Date.now())
+    .sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff))
+  const postponed = matches.filter(m => m.status === 'postponed')
 
   return (
+    <>
+    {/* ── Rearranged fixtures ──────────────────────────────────────────────
+        The Premier League moves games between matchweeks, and the feed keeps
+        the original matchday when it does. This is the lever for saying
+        otherwise. It pins the match, so the next sync will not drag it back. */}
+    <Card>
+      <H>Move a fixture{postponed.length > 0 ? ` — ${postponed.length} postponed` : ''}</H>
+      <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.6 }}>
+        Use this when the league rearranges a game into another matchweek. Picks
+        travel with the match; any joker or wildcard on it is dropped, because a
+        chip belongs to a gameweek. The move sticks — the feed will not undo it.
+      </p>
+      {upcoming.length === 0 && postponed.length === 0 ? (
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>No fixtures left in this league.</p>
+      ) : [...new Map([...postponed, ...upcoming].map(m => [m.id, m])).values()].slice(0, 30).map(m => (
+        <div key={m.id} style={{ padding: '8px 0', borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ flex: 1, fontSize: 12, minWidth: 120 }}>
+              <span style={{ color: 'var(--text-muted)', marginRight: 6 }}>GW{m.gameweek}</span>
+              {m.home} v {m.away}
+              {m.status === 'postponed' && (
+                <span style={{ fontSize: 10, color: 'var(--red)', marginLeft: 6 }}>postponed</span>
+              )}
+            </span>
+            <input className="input" placeholder="GW" inputMode="numeric"
+              value={gwDraft[m.id] ?? ''} style={SCORE_BOX}
+              onChange={e => setGwDraft(s => ({ ...s, [m.id]: e.target.value }))} />
+            <button className="nav-btn" disabled={busy || !gwDraft[m.id]} style={{ fontSize: 11 }}
+              onClick={() => run(async () => {
+                const r = await moveMatch(m.id, gwDraft[m.id])
+                setGwDraft(s => ({ ...s, [m.id]: '' })); reload()
+                return r
+              }, r => `${r.match} moved to GW${r.to_gameweek} (${r.league})`
+                    + (r.chips_dropped ? ` — ${r.chips_dropped} chip${r.chips_dropped === 1 ? '' : 's'} returned` : ''))}>
+              move
+            </button>
+            {m.gameweek_pinned && (
+              <button className="nav-btn" disabled={busy} style={{ fontSize: 11, color: 'var(--gold)' }}
+                onClick={() => run(async () => { await unpinMatch(m.id); reload() }, 'Handed back to the feed')}>
+                pinned ✕
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </Card>
+
     <Card>
       <H>Correct a result</H>
       <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px' }}>
@@ -418,6 +469,7 @@ function ResultsTab({ leagueId, run, busy }) {
         )
       })}
     </Card>
+    </>
   )
 }
 

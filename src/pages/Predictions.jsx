@@ -182,6 +182,16 @@ export default function Predictions() {
   const ended    = shown.filter(isFinished).sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff))
 
   const gwChips  = chips[gameweek] ?? {}
+
+  // Matches rearranged INTO this gameweek and not yet kicked off. Fourteen days
+  // is long enough that somebody could still be surprised, short enough that the
+  // banner does not become permanent furniture.
+  const movedIn = useMemo(() => {
+    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000
+    return shown.filter(m =>
+      m.moved_at && new Date(m.moved_at).getTime() > cutoff
+      && new Date(m.kickoff).getTime() > Date.now())
+  }, [shown])
   const jokerOn  = matches.find(m => m.id === gwChips.joker)
   const wildOn   = matches.find(m => m.id === gwChips.wildcard)
 
@@ -214,6 +224,30 @@ export default function Predictions() {
     <div className="page fade-in" style={{ justifyContent: 'flex-start', paddingBottom: 88 }}>
       <Shell>
         <Header league={league} gameweek={gameweek} nav={nav} />
+
+        {/* ── Rearranged fixtures ─────────────────────────────────────────
+            When the league moves a game into another matchweek it arrives here
+            with nobody's picks on it — everyone's were cleared, so that entrants
+            of the new league are not playing against picks they never had the
+            chance to make. Saying so matters: a player who picked this match a
+            fortnight ago would otherwise find a blank box and assume the app
+            had lost their pick. */}
+        {movedIn.length > 0 && (
+          <div style={{
+            border: '1px solid rgba(251,146,60,0.35)', background: 'var(--ember-bg)',
+            borderRadius: 12, padding: '12px 14px', marginBottom: 16,
+          }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gold)', marginBottom: 4 }}>
+              {movedIn.length === 1 ? 'A fixture was moved into this gameweek' : `${movedIn.length} fixtures were moved into this gameweek`}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.6 }}>
+              {movedIn.map(m => `${m.home} v ${m.away}`).join(', ')}
+              {' '}— rearranged by the league. Any earlier picks and chips on
+              {movedIn.length === 1 ? ' it were' : ' them were'} cleared, so everyone
+              starts level. Pick {movedIn.length === 1 ? 'it' : 'them'} again below.
+            </div>
+          </div>
+        )}
 
         {gameweeks.length > 1 && (
           <div ref={tabsRef} style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', marginBottom: 20 }}>

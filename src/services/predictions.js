@@ -178,7 +178,7 @@ export async function joinLeague(leagueId, playerId) {
 export async function getLeagueMatches(leagueId) {
   const { data, error } = await supabase
     .from('matches')
-    .select('id, external_id, gameweek, home, away, home_logo, away_logo, kickoff, lock_at, home_score, away_score, status')
+    .select('id, external_id, gameweek, gameweek_pinned, moved_at, moved_from, home, away, home_logo, away_logo, kickoff, lock_at, home_score, away_score, status')
     .eq('league_id', leagueId)
     .order('kickoff')
   if (error) throw friendly(error, 'Could not load fixtures.')

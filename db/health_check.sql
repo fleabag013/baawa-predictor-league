@@ -132,8 +132,21 @@ with checks as (
                                     from players where pending_delete_at is not null)
                    || ' removed but not yet deleted. Purge or restore them.' end
 
-  -- 13. Team aliases seeded, so ESPN's shortened club names resolve.
-  union all select 13, 'team aliases',
+  -- 13. Fixtures the schedule has disturbed. Neither is an error, but both are
+  --     things an admin should know about rather than discover in the group.
+  union all select 13, 'schedule changes',
+         case when to_regprocedure('admin_move_match(bigint,integer)') is null
+                then 'CHECK — run db/migrations/0016_schedule_changes.sql'
+              when (select count(*) from matches where status = 'postponed') = 0
+               and (select count(*) from matches where gameweek_pinned) = 0
+                then 'OK — nothing postponed, nothing pinned'
+              else 'NOTE — '
+                   || (select count(*) from matches where status = 'postponed') || ' postponed, '
+                   || (select count(*) from matches where gameweek_pinned)
+                   || ' pinned to a gameweek by hand' end
+
+  -- 14. Team aliases seeded, so ESPN's shortened club names resolve.
+  union all select 14, 'team aliases',
          case when (select count(*) from team_aliases) >= 20
               then 'OK — ' || (select count(*) from team_aliases) || ' aliases'
               else 'CHECK — only ' || (select count(*) from team_aliases) || ' aliases seeded' end
