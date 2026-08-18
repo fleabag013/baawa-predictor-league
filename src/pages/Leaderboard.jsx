@@ -198,7 +198,15 @@ export default function Leaderboard() {
                           marginTop: 1,
                         }}>{r.full_name}</span>
                       )}
-                      {r.picks_made > 0 && (
+                      {/* Only once there is something to show. Gating this on
+                          "has picked" meant that before a single match was
+                          scored, whoever had submitted picks displayed
+                          "✓ 0 · 🎯 0 · ⚡ 0" and whoever had not displayed
+                          nothing — so the line read as a badge some players had
+                          and others did not, rather than as a score breakdown.
+                          A row of zeroes tells nobody anything. */}
+                      {(r.correct_outcomes > 0 || r.exact_scores > 0
+                        || r.joker_points > 0 || r.wildcard_saves > 0) && (
                         <span className="lb-inline-stats" style={{
                           fontSize: 10, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap',
                         }}>
