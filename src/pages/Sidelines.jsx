@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import { formatTimeIST } from '../utils/time'
+import TeamCrest from '../components/TeamCrest'
 import {
   getRecent, getOlderThan, getNewerThan, sendMessage, sendReaction, subscribe,
   REACTIONS, MAX_LEN, PAGE_SIZE,
@@ -241,10 +242,20 @@ function Message({ msg, isOwn }) {
   return (
     <div style={{ display: 'flex', justifyContent: isOwn ? 'flex-end' : 'flex-start' }}>
       <div style={{ maxWidth: '78%', display: 'flex', flexDirection: 'column', alignItems: isOwn ? 'flex-end' : 'flex-start' }}>
+        {/* The mockup put the crest where an avatar would go, but this feed is
+            chat bubbles with no avatar column — so it sits inline with the name
+            instead, on whichever side the bubble is on. */}
         <span style={{
+          display: 'flex', alignItems: 'center', gap: 5,
+          flexDirection: isOwn ? 'row-reverse' : 'row',
           fontSize: 11, color: 'var(--bg)', fontWeight: 600,
           textShadow: '0 1px 3px rgba(0,0,0,0.8)', marginBottom: 3, padding: '0 4px',
-        }}>{msg.author_name ?? 'someone'}</span>
+        }}>
+          {msg.author_club && (
+            <TeamCrest src={msg.author_crest} alt={msg.author_club} size={14} />
+          )}
+          <span>{msg.author_name ?? 'someone'}</span>
+        </span>
         <div style={{
           background: isOwn ? CLAY_BUBBLE : FOREST_BUBBLE,
           color: isOwn ? 'var(--bg)' : 'var(--bone)',

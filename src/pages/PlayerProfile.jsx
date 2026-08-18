@@ -3,8 +3,9 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import { supabase } from '../lib/supabase'
-import { getPlayerHistory } from '../services/predictions'
-import { changePin } from '../services/auth'
+import { getPlayerHistory, getClubs } from '../services/predictions'
+import { changePin, updateClub } from '../services/auth'
+import TeamCrest from '../components/TeamCrest'
 import PinInput from '../components/PinInput'
 
 /**
@@ -25,11 +26,40 @@ export default function PlayerProfile() {
   // yourself, so no service role and no endpoint are involved. It matters that
   // this exists — without it an admin-issued PIN stays known to the admin
   // forever, which turns a helpful reset into a standing key to the account.
+  // The club badge. Cosmetic, changeable whenever — the group is a better
+  // deterrent against glory-hunting than a lock would be.
+  const [clubs,     setClubs]     = useState([])
+  const [clubDraft, setClubDraft] = useState('')
+  const [clubBusy,  setClubBusy]  = useState(false)
+  const [clubMsg,   setClubMsg]   = useState(null)
+  useEffect(() => {
+    let active = true
+    getClubs().then(c => { if (active) setClubs(c) })
+      .catch(err => console.warn('[profile] club list unavailable:', err.message))
+    return () => { active = false }
+  }, [])
+
   const [pinOpen,    setPinOpen]    = useState(false)
   const [newPin,     setNewPin]     = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [pinBusy,    setPinBusy]    = useState(false)
   const [pinMsg,     setPinMsg]     = useState(null)
+
+  async function saveClub(e) {
+    e.preventDefault()
+    setClubBusy(true); setClubMsg(null)
+    try {
+      await updateClub(user.id, clubDraft)
+      setClubMsg({ bad: false, text: 'Saved.' })
+      setPlayer(p => ({
+        ...p,
+        club: clubDraft || null,
+        club_crest: clubs.find(c => c.name === clubDraft)?.crest ?? null,
+      }))
+    } catch (err) {
+      setClubMsg({ bad: true, text: err.message })
+    } finally { setClubBusy(false) }
+  }
 
   async function submitPin(e) {
     e.preventDefault()
@@ -59,7 +89,7 @@ export default function PlayerProfile() {
       try {
         const { data } = await supabase
           .from('player_profiles')
-          .select('id, username, full_name, tagline, created_at')
+          .select('id, username, full_name, tagline, created_at, club, club_crest')
           .eq('id', playerId).maybeSingle()
         const h = await getPlayerHistory(playerId)
         if (!active) return
@@ -92,9 +122,19 @@ export default function PlayerProfile() {
         </div>
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginBottom: 12 }}>
-          <div style={{ fontSize: 22, fontWeight: 600 }}>
-            {player?.username ?? 'Unknown player'}
-            {isMe && <span style={{ fontSize: 11, color: 'var(--accent)', marginLeft: 8 }}>you</span>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {player?.club && (
+              <TeamCrest src={player.club_crest} alt={player.club} size={44} />
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 22, fontWeight: 600 }}>
+                {player?.username ?? 'Unknown player'}
+                {isMe && <span style={{ fontSize: 11, color: 'var(--accent)', marginLeft: 8 }}>you</span>}
+              </div>
+              {player?.club && (
+                <div style={{ fontSize: 11.5, color: 'var(--bone)', marginTop: 3 }}>{player.club}</div>
+              )}
+            </div>
           </div>
           {player?.full_name && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{player.full_name}</div>
@@ -105,6 +145,36 @@ export default function PlayerProfile() {
             </div>
           )}
         </div>
+
+        {isMe && (
+          <form onSubmit={saveClub} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginBottom: 12 }}>
+            <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--accent)', marginBottom: 10 }}>
+              Your club
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <TeamCrest
+                src={clubs.find(c => c.name === (clubDraft || player?.club))?.crest}
+                alt={clubDraft || player?.club || '—'} size={34} />
+              <select className="input" style={{ flex: 1, minWidth: 150 }}
+                value={clubDraft || player?.club || ''}
+                onChange={e => { setClubDraft(e.target.value); setClubMsg(null) }}>
+                <option value="">No club</option>
+                {clubs.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+              </select>
+              <button className="nav-btn" type="submit" disabled={clubBusy} style={{ fontSize: 12 }}>
+                {clubBusy ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+            {clubMsg && (
+              <p style={{ fontSize: 12, marginTop: 10, marginBottom: 0, color: clubMsg.bad ? 'var(--red)' : 'var(--pine)' }}>
+                {clubMsg.text}
+              </p>
+            )}
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '10px 0 0', lineHeight: 1.6 }}>
+              Shown on your profile, the leaderboard and the Sideline. Change it whenever you like.
+            </p>
+          </form>
+        )}
 
         {isMe && (
           <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginBottom: 12 }}>

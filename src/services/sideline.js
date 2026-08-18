@@ -21,7 +21,7 @@ export const REACTIONS = ['⚽', '💀', '😂', '🔥', '👏', '😤', '🫡']
 export const MAX_LEN   = 200
 
 const SELECT =
-  'id, kind, author_id, author_name, body, reaction, match_id, league_id, payload, created_at, deleted_at'
+  'id, kind, author_id, author_name, author_club, author_crest, body, reaction, match_id, league_id, payload, created_at, deleted_at'
 
 /** Newest first from the database; the caller reverses for display. */
 export async function getRecent(limit = PAGE_SIZE) {

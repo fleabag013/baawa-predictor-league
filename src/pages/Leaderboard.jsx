@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
+import TeamCrest from '../components/TeamCrest'
 import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit } from '../services/predictions'
 
 /**
@@ -193,7 +194,14 @@ export default function Leaderboard() {
                       color: medal ? 'var(--gold)' : 'var(--text-muted)',
                     }}>{medal ?? r.rank}</span>
 
-                    <span style={{ minWidth: 0 }}>
+                    {/* The crest sits in a fixed 18px slot whether or not the
+                        player has picked a club, so rows stay aligned down the
+                        column instead of the names jumping left and right. */}
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                      <span style={{ width: 18, flexShrink: 0, display: 'flex' }}>
+                        {r.club && <TeamCrest src={r.club_crest} alt={r.club} size={18} />}
+                      </span>
+                      <span style={{ minWidth: 0 }}>
                       <span style={{
                         fontWeight: 600, fontSize: 'clamp(0.75rem, 3.5vw, 0.875rem)',
                         color: isMe ? 'var(--accent)' : 'var(--text)',
@@ -230,6 +238,7 @@ export default function Leaderboard() {
                           🛡 {r.wildcard_saves} saved
                         </span>
                       )}
+                      </span>
                     </span>
 
                     <span className="lb-stat" style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.correct_outcomes || '–'}</span>

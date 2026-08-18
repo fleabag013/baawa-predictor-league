@@ -135,22 +135,6 @@ export async function getCurrentLeague() {
 }
 
 /**
- * MY entries. The player_id filter is load-bearing, not an optimisation.
- *
- * The `entries_read` policy is `using (true)` on purpose — the leaderboard needs
- * to show who has paid. So an unfiltered select returns EVERYBODY's entries, and
- * this function used to do exactly that. Callers then did
- * `entries.find(e => e.league_id === id)?.paid`, which picked whichever row the
- * planner happened to return first — in practice the admin's, which is paid. The
- * effect was that every unpaid player was told "You're paid up" on the payment
- * screen and never saw a UPI ID, while the gate correctly kept bouncing them
- * back to it. A closed loop, out of a missing WHERE clause.
- *
- * Anything that needs to know whether the CURRENT player has paid should prefer
- * `hasPaid` from AuthContext, which calls has_paid_entry() — a SECURITY DEFINER
- * function scoped to auth.uid() that cannot be pointed at the wrong row.
- */
-/**
  * The prize split, from the table that actually decides the payouts.
  *
  * Both the leaderboard and the rules page used to hardcode these percentages,
@@ -168,6 +152,35 @@ export async function getPrizeSplit() {
   return data ?? null
 }
 
+/**
+ * Every club in the competition, for the picker.
+ *
+ * Derived server-side from the fixture list, so this is never a hardcoded list
+ * of twenty — a promoted side appears the moment its first fixture syncs.
+ */
+export async function getClubs() {
+  const { data, error } = await supabase
+    .from('clubs').select('name, crest').order('name')
+  if (error) throw friendly(error, 'Could not load the club list.')
+  return data ?? []
+}
+
+/**
+ * MY entries. The player_id filter is load-bearing, not an optimisation.
+ *
+ * The `entries_read` policy is `using (true)` on purpose — the leaderboard needs
+ * to show who has paid. So an unfiltered select returns EVERYBODY's entries, and
+ * this function used to do exactly that. Callers then did
+ * `entries.find(e => e.league_id === id)?.paid`, which picked whichever row the
+ * planner happened to return first — in practice the admin's, which is paid. The
+ * effect was that every unpaid player was told "You're paid up" on the payment
+ * screen and never saw a UPI ID, while the gate correctly kept bouncing them
+ * back to it. A closed loop, out of a missing WHERE clause.
+ *
+ * Anything that needs to know whether the CURRENT player has paid should prefer
+ * `hasPaid` from AuthContext, which calls has_paid_entry() — a SECURITY DEFINER
+ * function scoped to auth.uid() that cannot be pointed at the wrong row.
+ */
 export async function getMyEntries() {
   const { data: auth } = await supabase.auth.getUser()
   const uid = auth?.user?.id
@@ -298,7 +311,7 @@ export async function clearChip({ leagueId, playerId, gameweek, kind }) {
 export async function getStandings(leagueId) {
   const { data, error } = await supabase
     .from('standings')
-    .select('player_id, username, full_name, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering')
+    .select('player_id, username, full_name, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering')
     .eq('league_id', leagueId)
     .order('ordering')
   if (error) throw friendly(error, 'Could not load the leaderboard.')

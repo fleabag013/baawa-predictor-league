@@ -111,6 +111,13 @@ export async function setTagline(playerId, tagline) {
   if (error) throw new Error(error.message)
 }
 
+/** Your club. Cosmetic — nothing scores from it, and it can be changed freely. */
+export async function updateClub(playerId, club) {
+  const { error } = await supabase
+    .from('players').update({ club: club || null }).eq('id', playerId)
+  if (error) throw new Error(error.message)
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut()
   if (error) throw new Error(error.message)
