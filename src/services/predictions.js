@@ -160,7 +160,7 @@ export async function getPrizeSplit() {
  */
 export async function getClubs() {
   const { data, error } = await supabase
-    .from('clubs').select('name, crest').order('name')
+    .from('clubs').select('name, crest, backdrop, backdrop_credit').order('name')
   if (error) throw friendly(error, 'Could not load the club list.')
   return data ?? []
 }

@@ -8,6 +8,7 @@ import { changePin, updateClub } from '../services/auth'
 import TeamCrest from '../components/TeamCrest'
 import PinInput from '../components/PinInput'
 import PastPicks from '../components/PastPicks'
+import ClubBackdrop from '../components/ClubBackdrop'
 
 /**
  * A player's page: who they are, and every league they have finished.
@@ -122,7 +123,17 @@ export default function PlayerProfile() {
           <button className="nav-btn" onClick={() => nav(-1)}>← Back</button>
         </div>
 
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginBottom: 12 }}>
+        <div style={{
+          position: 'relative', overflow: 'hidden',
+          background: 'var(--card)', border: '1px solid var(--border)',
+          borderRadius: 12, padding: '18px 20px', marginBottom: 12,
+        }}>
+          {/* The ground of whoever's profile this is — not the viewer's club. */}
+          <ClubBackdrop
+            url={clubs.find(c => c.name === player?.club)?.backdrop}
+            credit={clubs.find(c => c.name === player?.club)?.backdrop_credit}
+            radius={12} />
+          <div style={{ position: 'relative', zIndex: 2 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {player?.club && (
               <TeamCrest src={player.club_crest} alt={player.club} size={44} />
@@ -145,6 +156,7 @@ export default function PlayerProfile() {
               “{player.tagline}”
             </div>
           )}
+          </div>
         </div>
 
         {isMe && (

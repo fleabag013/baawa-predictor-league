@@ -5,3 +5,17 @@ dist/
 .env
 .env.*
 !.env.example
+
+# ── stadium artwork ─────────────────────────────────────────────────────────
+# The images themselves live in Supabase Storage, which is where the app reads
+# them from. Twenty-four megabytes of photographs in git would be twenty-four
+# megabytes every clone, for files nothing in the build ever opens.
+#
+# The CREDITS files are the exception and are deliberately NOT ignored: CC BY
+# and CC BY-SA require the photographer to be named, so the record of who took
+# each picture belongs in version control even though the pictures do not.
+stadium-art/*
+!stadium-art/CREDITS.md
+!stadium-art/credits.json
+club-backdrops/
+club-backdrops.zip

@@ -5,6 +5,7 @@ import BaawaHeader from '../components/BaawaHeader'
 import { signOut, changeUsername, setTagline, updateClub } from '../services/auth'
 import TeamCrest from '../components/TeamCrest'
 import ClubStrip from '../components/ClubStrip'
+import ClubBackdrop from '../components/ClubBackdrop'
 import {
   getCurrentLeague, getLeagueMatches, getMyPredictions, getMyChips,
   getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs,
@@ -274,6 +275,12 @@ function WelcomeCard({ joined, paid, onNotice }) {
 
   const bg = profile?.profile_background
 
+  // Your own picture wins over the club's ground — you chose one, the other is
+  // a default. Both are validated by safe_image_url() in the database before
+  // they can reach this line.
+  const club     = clubs.find(c => c.name === profile?.club)
+  const backdrop = bg ? null : club?.backdrop
+
   return (
     <div style={{
       position: 'relative', overflow: 'hidden',
@@ -282,6 +289,10 @@ function WelcomeCard({ joined, paid, onNotice }) {
       border: '1px solid var(--border)', borderRadius: 18,
       padding: '22px 24px', marginBottom: 16,
     }}>
+      <ClubBackdrop url={backdrop} credit={club?.backdrop_credit} />
+
+      {/* Everything below sits above the two backdrop layers. */}
+      <div style={{ position: 'relative', zIndex: 2 }}>
       <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Welcome back,</div>
 
       {editing === 'name' ? (
@@ -353,6 +364,7 @@ function WelcomeCard({ joined, paid, onNotice }) {
         </span>
         <button className="nav-btn" style={{ fontSize: 12, marginLeft: 'auto' }}
           onClick={() => begin('name')}>✏️ Change Username</button>
+      </div>
       </div>
     </div>
   )
