@@ -421,6 +421,22 @@ export async function getClubSnapshot(club) {
   }
 }
 
+/**
+ * The prize pool, from the database.
+ *
+ * The leaderboard used to work this out itself — entry fee times the number of
+ * rows it was displaying — but standings lists everyone who has JOINED, while
+ * league_payouts() only ever counted those who have PAID. The headline figure
+ * was therefore larger than the money that exists, by one entry fee per unpaid
+ * player. Same class of mistake as restating the prize percentages: a number
+ * the database owns, recomputed in the client.
+ */
+export async function getLeaguePot(leagueId) {
+  const { data, error } = await supabase.rpc('league_pot', { p_league_id: leagueId })
+  if (error) throw friendly(error, 'Could not work out the prize pool.')
+  return data?.[0] ?? { entry_fee: 0, paid: 0, entered: 0, pot: 0 }
+}
+
 // ── time helpers ─────────────────────────────────────────────────────────────
 
 export const LOCK_MINUTES = 60

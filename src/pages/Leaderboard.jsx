@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
-import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit } from '../services/predictions'
+import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit, getLeaguePot } from '../services/predictions'
 
 /**
  * Per-league standings.
@@ -45,7 +45,7 @@ export default function Leaderboard() {
 
   const [league,   setLeague]   = useState(null)
   const [rows,     setRows]     = useState([])
-  const [paidCount, setPaidCount] = useState(0)
+  const [pool, setPool] = useState(null)   // { entry_fee, paid, entered, pot }
   const [loading,  setLoading]  = useState(true)
   const [fetchedAt, setFetchedAt] = useState(null)
   const [split, setSplit] = useState(null)
@@ -65,15 +65,16 @@ export default function Leaderboard() {
       try {
         const lg = await getCurrentLeague()
         if (!lg || !active) return
-        const [standings, entries, prizeSplit] = await Promise.all([
+        const [standings, entries, prizeSplit, potRow] = await Promise.all([
           getStandings(lg.id),
           getMyEntries(),
           getPrizeSplit(),
+          getLeaguePot(lg.id),
         ])
         if (!active) return
         setLeague(lg)
         setRows(standings)
-        setPaidCount(standings.length)
+        setPool(potRow)
         setSplit(prizeSplit)
         setFetchedAt(Date.now())
         void entries
@@ -86,7 +87,12 @@ export default function Leaderboard() {
     return () => { active = false }
   }, [])
 
-  const pot = (league?.entry_fee ?? 0) * paidCount
+  // Asked for, not recomputed. rows.length counts everyone who joined; the
+  // money only ever came from the ones who paid.
+  const pot     = pool?.pot ?? 0
+  const paid    = pool?.paid ?? 0
+  const entered = pool?.entered ?? 0
+  const owing   = Math.max(0, entered - paid)
 
   if (loading) return (
     <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center', gap: 12, padding: 60 }}>
@@ -126,9 +132,14 @@ export default function Leaderboard() {
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 22, color: 'var(--accent)', lineHeight: 1 }}>
-                  {paidCount}
+                  {paid}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>players</div>
+                {/* "12 paid" alone cannot be checked against anything. "12 of
+                    15 paid" tells the admin who is left to chase, and tells
+                    everyone else why the pot is smaller than the group. */}
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {owing > 0 ? `paid · ${owing} to come` : 'paid up'}
+                </div>
               </div>
             </div>
 
