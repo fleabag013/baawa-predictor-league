@@ -46,7 +46,7 @@ begin
     ('Ipswich Town', 'ipswich.webp', 'James Cracknell · CC BY-SA 4.0'),
     ('Leeds United', 'leeds.webp', 'Flickr user: Auz · CC BY-SA 2.0'),
     ('Liverpool', 'liverpool.webp', 'Ruaraidh Gillies · CC BY-SA 2.0'),
-    ('Man City', 'man-city.webp', 'Ank kumar · CC BY-SA 4.0'),
+    ('Man City', 'man-city.webp', 'Arne Müseler, cropped by Blackcat · CC BY-SA 3.0 de'),
     ('Man United', 'man-utd.webp', 'Arne Müseler from Salzburg, AT · CC BY-SA 2.0'),
     ('Newcastle', 'newcastle.webp', 'Arne Müseler · CC BY-SA 3.0 de'),
     ('Nottingham', 'nottm-forest.webp', 'Nffcchris at English Wikipedia · CC BY 2.5'),

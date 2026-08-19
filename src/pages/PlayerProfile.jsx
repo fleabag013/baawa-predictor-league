@@ -84,9 +84,16 @@ export default function PlayerProfile() {
   const [player,  setPlayer]  = useState(null)
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
+  // A load that FAILED and a player who does not exist used to render the same
+  // way: an empty page saying "Unknown player". They are not the same thing,
+  // and the difference is the whole reason this page looked broken after a tab
+  // had been left open.
+  const [loadError, setLoadError] = useState(null)
+  const [reloads,   setReloads]   = useState(0)
 
   useEffect(() => {
     let active = true
+    setLoadError(null)
     ;(async () => {
       try {
         const { data } = await supabase
@@ -98,14 +105,32 @@ export default function PlayerProfile() {
         setPlayer(data); setHistory(h)
       } catch (e) {
         console.warn('[profile]', e.message)
+        if (active) setLoadError(e.message || 'Could not load this profile.')
       } finally { if (active) setLoading(false) }
     })()
     return () => { active = false }
-  }, [playerId])
+  }, [playerId, reloads])
 
   if (loading) return (
     <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center' }}>
       <span className="spinner" />
+    </div>
+  )
+
+  if (loadError) return (
+    <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center', gap: 14, padding: 40 }}>
+      <div style={{ fontSize: 30 }}>📡</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>Could not load this profile</div>
+      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', maxWidth: 300, lineHeight: 1.6 }}>
+        {loadError}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-primary" style={{ fontSize: 14 }}
+          onClick={() => { setLoading(true); setReloads(n => n + 1) }}>Try again</button>
+        <button className="nav-btn" style={{ fontSize: 12 }} onClick={() => nav('/dashboard')}>
+          ← Dashboard
+        </button>
+      </div>
     </div>
   )
 

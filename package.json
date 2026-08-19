@@ -12,7 +12,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test:api": "node scripts/test-reset-pin.mjs",
     "test:odds": "node scripts/test-odds.mjs",
-    "test:telegram": "node scripts/test-telegram.mjs"
+    "test:telegram": "node scripts/test-telegram.mjs",
+    "test:auth": "node scripts/test-auth-retry.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { createAuthAwareFetch } from './authFetch'
 
 /**
  * The browser Supabase client.
@@ -34,6 +35,11 @@ if (!URL || !KEY) {
   throw new Error(`${missing} missing — see the page for details.`)
 }
 
+// Assigned below. The custom fetch needs the client in order to refresh, and
+// the client needs the custom fetch in order to be built — so it reads the
+// client lazily, at the moment a request actually fails.
+let client = null
+
 export const supabase = createClient(
   URL,
   KEY,
@@ -43,5 +49,12 @@ export const supabase = createClient(
       autoRefreshToken:   true,
       detectSessionInUrl: false,   // no magic links or OAuth redirects in this app
     },
+    // A token that expired while the tab was in the background makes the first
+    // query after waking fail with a 401 before autoRefreshToken has finished.
+    // This retries that one request rather than letting the page decide an
+    // empty result means "nothing to show".
+    global: { fetch: createAuthAwareFetch(() => client) },
   }
 )
+
+client = supabase

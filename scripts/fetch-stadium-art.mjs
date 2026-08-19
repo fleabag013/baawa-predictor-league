@@ -74,6 +74,7 @@ const PICKS = {
   fulham:      'File:Craven Cottage view from Johnny Haynes Stand.jpg',
   leeds:       'File:Elland Road panarama.jpg',
   liverpool:   'File:Panorama of Anfield with new main stand (29676137824).jpg',
+  'man-city':  'File:City of Manchester Stadium 2023 cropped.jpg',
   'man-utd':   'File:2023 07 31 arne mueseler 00060-Verbessert-RR (53106651455).jpg',
   newcastle:   'File:Newcastle st-james-park stadium.jpg',
   spurs:       'File:London Tottenham Hotspur Stadium.jpg',

@@ -31,8 +31,8 @@ CC BY-SA require the author to be credited wherever the image appears.
   https://commons.wikimedia.org/wiki/File:Elland_Road_panarama.jpg
 - **Anfield** — Ruaraidh Gillies, CC BY-SA 2.0
   https://commons.wikimedia.org/wiki/File:Panorama_of_Anfield_with_new_main_stand_(29676137824).jpg
-- **Etihad Stadium** — Ank kumar, CC BY-SA 4.0
-  https://commons.wikimedia.org/wiki/File:Etihad_Stadium,_Manchester_City_Football_Club_(Ank_Kumar,_Infosys)_06.jpg
+- **Etihad Stadium** — Arne Müseler, cropped by Blackcat, CC BY-SA 3.0 de
+  https://commons.wikimedia.org/wiki/File:City_of_Manchester_Stadium_2023_cropped.jpg
 - **Old Trafford** — Arne Müseler from Salzburg, AT, CC BY-SA 2.0
   https://commons.wikimedia.org/wiki/File:2023_07_31_arne_mueseler_00060-Verbessert-RR_(53106651455).jpg
 - **St James' Park** — Arne Müseler, CC BY-SA 3.0 de
