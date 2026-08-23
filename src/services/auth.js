@@ -67,6 +67,16 @@ export async function signUp({ username, fullName, pin }) {
     // rolls the auth user back with it, so there is never an orphaned login.
     if (/already taken/i.test(error.message)) throw new Error('That username is already taken.')
     if (/already registered/i.test(error.message)) throw new Error('That username is already taken.')
+    // Signups turned off in the Supabase dashboard once a league is under way.
+    // Without this the player sees "Signups not allowed for this instance",
+    // which reads like the app is broken rather than like a door that is shut
+    // on purpose — and the difference decides whether they message you or give
+    // up.
+    if (/signups? not allowed|signup is disabled|sign ?ups are disabled/i.test(error.message)) {
+      throw new Error(
+        'Entries are closed — this league has already kicked off. '
+        + 'Ask the admin to let you know when the next one opens.')
+    }
     throw new Error(error.message)
   }
   return data.user
