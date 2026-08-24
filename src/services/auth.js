@@ -49,6 +49,25 @@ export async function isUsernameAvailable(username) {
   return data === true
 }
 
+/**
+ * Is registration open?
+ *
+ * Asked before the signup form is drawn, by a visitor with no session — which
+ * is why it goes through a SECURITY DEFINER function rather than reading
+ * settings directly. Fails OPEN: if the check itself errors, show the form and
+ * let the database refuse, because a network blip must not lock out a league
+ * that is actually taking entries.
+ */
+export async function signupsOpen() {
+  try {
+    const { data, error } = await supabase.rpc('signups_open')
+    if (error) return true
+    return data !== false
+  } catch {
+    return true
+  }
+}
+
 export async function signUp({ username, fullName, pin }) {
   const name = username.trim()
   if (!USERNAME_RE.test(name)) {

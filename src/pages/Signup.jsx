@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import PinInput from '../components/PinInput'
 import BaawaLogo from '../components/BaawaLogo'
-import { signUp, isUsernameAvailable } from '../services/auth'
+import { signUp, isUsernameAvailable, signupsOpen } from '../services/auth'
 import { flushNotifications } from '../services/notify'
 
 /** Same four-step flow as the World Cup signup: username → full name → PIN →
@@ -17,6 +17,16 @@ export default function Signup() {
   const [confirmPin, setConfirm] = useState('')
   const [error, setError]       = useState('')
   const [busy, setBusy]         = useState(false)
+
+  // Asked before the form is drawn rather than after it is submitted. Being
+  // told the door is shut on the fourth screen, having chosen a username and
+  // typed a PIN twice, is the worst possible moment to find out.
+  const [open, setOpen] = useState(null)   // null = still asking
+  useEffect(() => {
+    let active = true
+    signupsOpen().then(o => { if (active) setOpen(o) })
+    return () => { active = false }
+  }, [])
 
   async function checkUsername(e) {
     e.preventDefault()
@@ -71,6 +81,46 @@ export default function Signup() {
     { label: 'Confirm your PIN', onSubmit: finish, body: <PinInput value={confirmPin} onChange={setConfirm} /> },
   ]
   const s = steps[step]
+
+  // Still asking. A spinner rather than the form, because drawing the form and
+  // then yanking it away is worse than a half-second wait.
+  if (open === null) return (
+    <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <span className="spinner" />
+    </div>
+  )
+
+  if (open === false) return (
+    <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ width: '100%', maxWidth: 340, textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 26 }}><BaawaLogo /></div>
+
+        <div style={{
+          background: 'var(--card)', border: '1px solid var(--border)',
+          borderRadius: 16, padding: '28px 24px',
+        }}>
+          <div style={{ fontSize: 34, marginBottom: 12 }}>🔒</div>
+          <h1 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 10px' }}>
+            Entries are closed
+          </h1>
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.65, margin: '0 0 6px' }}>
+            The league has already kicked off, so new accounts are shut for now.
+          </p>
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.65, margin: 0 }}>
+            Ask the admin to give you a shout when the next one opens — there is
+            a fresh league every few gameweeks.
+          </p>
+        </div>
+
+        {/* The one thing a real player might actually need from this screen:
+            they already have an account and tapped the wrong link. */}
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 20 }}>
+          Already have an account?{' '}
+          <Link to="/login" style={{ color: 'var(--accent)' }}>Sign in</Link>
+        </p>
+      </div>
+    </div>
+  )
 
   return (
     <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center' }}>
