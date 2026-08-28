@@ -179,6 +179,34 @@ body {
   }
 }
 
+/* ── Joker / wildcard, side by side ──
+   One full-width bar each to say "unused" was two rows of near-empty card
+   between the stats and the tiles. Grid rows stretch, so the placed one
+   wrapping to two lines pulls the other up to match rather than leaving a
+   ragged edge. */
+.chip-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.chip-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+}
+.chip-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.chip-sub { font-size: 11.5px; line-height: 1.35; }
+
 /* ── Dashboard navigation tiles ──
    Two per row, square on a phone.
 

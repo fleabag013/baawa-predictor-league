@@ -173,27 +173,11 @@ export default function Dashboard() {
             </div>
 
             {stats.nextGw != null && (
-              <>
-                <ChipBanner glyph="⚡" kind="Joker" match={stats.jokerMatch} gw={stats.nextGw} />
-                <ChipBanner glyph="🛡" kind="Wildcard" match={stats.wildcardMatch} gw={stats.nextGw} />
-              </>
-            )}
-
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 14,
-              background: 'var(--card)', border: '1px solid var(--border)',
-              borderRadius: 14, padding: '16px 18px', margin: '14px 0 22px',
-            }}>
-              <span style={{ fontSize: 22 }}>⚽</span>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--accent)' }}>
-                  {league.name} · Gameweeks {league.first_gw}–{league.last_gw}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-                  Picks and chips lock 60 min before each kick-off · then everyone's picks go public
-                </div>
+              <div className="chip-row">
+                <ChipTile glyph="⚡" kind="Joker" match={stats.jokerMatch} gw={stats.nextGw} />
+                <ChipTile glyph="🛡" kind="Wildcard" match={stats.wildcardMatch} gw={stats.nextGw} />
               </div>
-            </div>
+            )}
 
             {/* Eight tiles is four clean rows. Admin is the ninth and would
                 leave a hole, so it takes the full width instead. */}
@@ -438,18 +422,26 @@ function Tile({ value, sub, label, accent, to }) {
   )
 }
 
-function ChipBanner({ glyph, kind, match, gw }) {
+/**
+ * Where this gameweek's chip is, in half a row.
+ *
+ * The kind is on its own line so it stays readable at half width; the fixture
+ * goes underneath and is allowed to wrap, because truncating "Man United vs
+ * Ipswich Town" to "Man United vs Ips…" would hide the half that tells you
+ * whether the chip is on the right game.
+ */
+function ChipTile({ glyph, kind, match, gw }) {
   const placed = !!match
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8,
+    <div className="chip-cell" style={{
       background: placed ? 'var(--ember-bg)' : 'var(--card)',
-      border: `1px solid ${placed ? 'rgba(251,146,60,0.25)' : 'var(--border)'}`,
-      borderRadius: 12, padding: '12px 16px',
+      borderColor: placed ? 'rgba(251,146,60,0.25)' : 'var(--border)',
     }}>
-      <span style={{ fontSize: 16 }}>{glyph}</span>
-      <span style={{ fontSize: 14, color: placed ? 'var(--gold)' : 'var(--text-muted)' }}>
-        {placed ? `${kind} placed on ${match.home} vs ${match.away}` : `${kind} unused for GW ${gw}`}
+      <span className="chip-head" style={{ color: placed ? 'var(--gold)' : 'var(--text)' }}>
+        <span aria-hidden="true">{glyph}</span>{kind}
+      </span>
+      <span className="chip-sub" style={{ color: placed ? 'var(--gold)' : 'var(--text-muted)' }}>
+        {placed ? `${match.home} v ${match.away}` : `unused · GW ${gw}`}
       </span>
     </div>
   )
