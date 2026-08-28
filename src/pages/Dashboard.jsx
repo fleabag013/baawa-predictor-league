@@ -162,11 +162,14 @@ export default function Dashboard() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 14 }}>
               <Tile value={stats.points} label="Points" accent="var(--gold)"
                 to={`/history/${league.id}/${profile?.username ?? ''}`} />
+              {/* Straight to the form, not to a list of what is missing. The
+                  number is already the list; tapping it should let you do
+                  something about it. */}
               <Tile
                 value={allIn ? '✓' : left}
                 sub={allIn ? `${stats.picksMade}/${stats.openCount}` : `of ${stats.openCount}`}
                 label={allIn ? 'All in!' : 'Picks left'}
-                accent="var(--accent)" to="/picks-left" />
+                accent="var(--accent)" to="/predictions" />
               <Tile value={stats.rank ? `${stats.rank}` : '–'}
                 sub={`/ ${stats.players}`} label="Rank" accent="var(--accent)"
                 to="/leaderboard" />
