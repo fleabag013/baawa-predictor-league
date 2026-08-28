@@ -74,6 +74,7 @@ await ctx2.addInitScript(([key, value]) => {
   try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
 }, ['sb-placeholder-auth-token', JSON.stringify(session)])
 
+const KICK = new Date(Date.now() + 86_400_000).toISOString()
 const STUBS = {
   'leagues': [{ id: 1, slug: 'bpl-1', name: 'Baawa Premier League', sequence: 1,
                 first_gw: 1, last_gw: 5, status: 'active',
@@ -86,6 +87,20 @@ const STUBS = {
   'league_entries': [{ league_id: 1, player_id: '00000000-0000-0000-0000-000000000001',
                        paid: true, joined_at: '2026-08-20T00:00:00Z' }],
   'rpc/league_pot': [{ entry_fee: 500, paid: 22, entered: 25, pot: 11000 }],
+  'matches': [1, 2, 3, 4, 5].map(i => ({
+    id: i, league_id: 1, gameweek: 2, home: `Home ${i}`, away: `Away ${i}`,
+    home_logo: null, away_logo: null, home_score: null, away_score: null,
+    status: 'scheduled', kickoff: KICK, lock_at: KICK,
+    odds_home: null, odds_draw: null, odds_away: null })),
+  'predictions': [],
+  'chips': [],
+  'clubs': [],
+  'club_form': [],
+  'pl_standings': [],
+  'players': { id: '00000000-0000-0000-0000-000000000001', username: 'flea',
+               full_name: 'Flea', club: 'Arsenal FC', club_crest: null, is_admin: true,
+               profile_background: null, pending_delete_at: null },
+  'rpc/has_paid_entry': true,
   'gameweek_upsets': [{ gameweek: 1, match_id: 101, home: 'Arsenal FC', away: 'Coventry City',
                         home_logo: null, away_logo: null, home_score: 0, away_score: 2,
                         outcome: 'away', chance_pc: 9, callers: ['tinku', 'monty'],
@@ -126,6 +141,51 @@ const upsetChecks = [
 for (const [what, ok] of upsetChecks) {
   if (!ok) bad++
   console.log(`  ${ok ? 'OK  ' : 'FAIL'} /leaderboard ${what}${ok ? '' : '  ' + (errors2[0] ?? '')}`)
+}
+
+// ── the dashboard nav grid ───────────────────────────────────────────────────
+//
+// Eight square tiles, two per row, and Admin taking the ninth slot full-width
+// because an odd count would otherwise leave a hole. Counting them is the only
+// way to catch a tile lost to a bad conditional — the page renders perfectly
+// well with seven.
+const pd = await ctx2.newPage()
+// A phone, because that is the only width where squareness is the requirement:
+// above 560px a square in this column would be 275px tall, so the stylesheet
+// swaps the aspect ratio for a fixed height on purpose. Asserting "square" at
+// the default 1280px viewport would be testing the wrong breakpoint.
+await pd.setViewportSize({ width: 390, height: 900 })
+await pd.goto('http://localhost:4190/dashboard', { waitUntil: 'networkidle' })
+await pd.waitForFunction(
+  () => document.querySelectorAll('.nav-tile').length > 0,
+  null, { timeout: 15000 },
+).catch(() => {})
+const tiles = await pd.$$eval('.nav-tile', els => els.map(e => ({
+  label: e.querySelector('.nav-tile-title')?.textContent ?? '',
+  href:  e.getAttribute('href'),
+  wide:  e.classList.contains('nav-tile-wide'),
+  // A square is the entire point of the redesign; a tile that has collapsed to
+  // its text height is the failure this catches.
+  square: Math.abs(e.clientWidth - e.clientHeight) < 3,
+})))
+const admin = tiles.find(t => t.label === 'Admin')
+// and the other side of that breakpoint: still a row of two, no longer square
+await pd.setViewportSize({ width: 1100, height: 900 })
+await pd.waitForTimeout(200)
+const wide = await pd.$$eval('.nav-tile:not(.nav-tile-wide)', els => els.map(e => ({
+  h: Math.round(e.clientHeight), w: Math.round(e.clientWidth),
+})))
+const tileChecks = [
+  ['nine tiles for an admin',   tiles.length === 9],
+  ['every one is a link',       tiles.every(t => t.href && t.href !== '#')],
+  ['the eight are square',      tiles.filter(t => !t.wide).every(t => t.square)],
+  ['admin takes the odd row',   !!admin && admin.wide],
+  ['no duplicate destinations', new Set(tiles.map(t => t.href)).size === tiles.length],
+  ['desktop caps the height',   wide.length > 0 && wide.every(t => t.h >= 125 && t.h <= 132 && t.w > t.h)],
+]
+for (const [what, ok] of tileChecks) {
+  if (!ok) bad++
+  console.log(`  ${ok ? 'OK  ' : 'FAIL'} /dashboard ${what}`)
 }
 
 // The card is a garnish; the standings are the page. Migration 0028 has to be

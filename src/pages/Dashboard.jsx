@@ -142,12 +142,12 @@ export default function Dashboard() {
               </Link>
             </Panel>
 
-            <div style={{ marginTop: 12 }}>
-              <NavRow to="/leaderboard" glyph="📊" title="Leaderboard"
-                sub="Standings and the prize pool — open to everyone" />
-              <NavRow to="/table" glyph="🏆" title="Premier League Table"
-                sub="The real one — your club highlighted, with form" />
-              <NavRow to="/rules" glyph="📖" title="Rules"
+            <div className="nav-grid" style={{ marginTop: 12 }}>
+              <NavTile to="/leaderboard" glyph="📊" title="Leaderboard"
+                sub="Standings & the pot — open to everyone" />
+              <NavTile to="/table" glyph="🏆" title="PL Table"
+                sub="The real one, your club marked" />
+              <NavTile to="/rules" glyph="📖" title="Rules" wide
                 sub="Scoring, chips, tiebreaks & prizes" />
             </div>
 
@@ -195,26 +195,30 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <NavRow to="/predictions" glyph="⚽" title="Predictions"
-              sub="Predict scores · joker doubles, wildcard insures" />
-            <NavRow to="/picks-left" glyph="📋" title="Picks Left"
-              sub={left > 0 ? `${left} match${left === 1 ? '' : 'es'} still without a pick` : 'Everything is picked'} />
-            <NavRow to="/leaderboard" glyph="📊" title="Leaderboard"
-              sub="Live standings, prize pool & your current rank" />
-            <NavRow to="/sidelines" glyph="💬" title="Sidelines"
-              sub="Banter, bragging rights, and every locked pick sheet" />
-            <NavRow to="/fixtures" glyph="📅" title="Matches"
-              sub="All fixtures grouped by gameweek" />
-            <NavRow to="/table" glyph="🏆" title="Premier League Table"
-              sub="The real one — your club highlighted, with form" />
-            <NavRow to={`/player/${user.id}`} glyph="👤" title="Your Profile"
-              sub="Past leagues, finishes & career points" />
-            <NavRow to="/rules" glyph="📖" title="Rules"
-              sub="Scoring, chips, tiebreaks & prizes" />
-            {profile?.is_admin && (
-              <NavRow to="/admin" glyph="🔧" title="Admin" accent
-                sub="Payments, corrections, payouts & league setup" />
-            )}
+            {/* Eight tiles is four clean rows. Admin is the ninth and would
+                leave a hole, so it takes the full width instead. */}
+            <div className="nav-grid">
+              <NavTile to="/predictions" glyph="⚽" title="Predictions"
+                sub="Scores · joker & wildcard" />
+              <NavTile to="/picks-left" glyph="📋" title="Picks Left"
+                sub={left > 0 ? `${left} match${left === 1 ? '' : 'es'} still open` : 'Everything is picked'} />
+              <NavTile to="/leaderboard" glyph="📊" title="Leaderboard"
+                sub="Standings, pot & your rank" />
+              <NavTile to="/sidelines" glyph="💬" title="Sidelines"
+                sub="Banter & locked pick sheets" />
+              <NavTile to="/fixtures" glyph="📅" title="Matches"
+                sub="Every fixture, by gameweek" />
+              <NavTile to="/table" glyph="🏆" title="PL Table"
+                sub="The real one, your club marked" />
+              <NavTile to={`/player/${user.id}`} glyph="👤" title="Your Profile"
+                sub="Past leagues & career points" />
+              <NavTile to="/rules" glyph="📖" title="Rules"
+                sub="Scoring, chips & prizes" />
+              {profile?.is_admin && (
+                <NavTile to="/admin" glyph="🔧" title="Admin" accent wide
+                  sub="Payments, corrections, payouts & league setup" />
+              )}
+            </div>
 
             <div style={{ textAlign: 'center', marginTop: 26 }}>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', letterSpacing: '.04em' }}>
@@ -451,26 +455,25 @@ function ChipBanner({ glyph, kind, match, gw }) {
   )
 }
 
-function NavRow({ to, glyph, title, sub, accent }) {
+/**
+ * A destination, as a square.
+ *
+ * `art` takes an image URL and renders it faded behind the label, for when
+ * there is licensed artwork to put here. Deliberately an <img> and not a CSS
+ * background: building `url(${...})` out of a string is exactly how the
+ * profile_background injection got in, and this must not reopen it.
+ */
+function NavTile({ to, glyph, title, sub, accent, wide, art }) {
   return (
-    <Link to={to} style={{
-      display: 'flex', alignItems: 'center', gap: 16, textDecoration: 'none', color: 'inherit',
-      background: 'var(--card)', border: '1px solid var(--border)',
-      borderRadius: 14, padding: '16px 18px', marginBottom: 10,
-      transition: 'background .15s, border-color .15s',
-    }}
-      onMouseEnter={e => { e.currentTarget.style.background = 'var(--card-hover)' }}
-      onMouseLeave={e => { e.currentTarget.style.background = 'var(--card)' }}>
-      <span style={{ fontSize: 24, width: 30, textAlign: 'center', flexShrink: 0 }}>{glyph}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 16, fontWeight: 600, color: accent ? 'var(--gold)' : 'var(--text)' }}>
-          {title}
-        </span>
-        <span style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-          {sub}
-        </span>
+    <Link to={to} className={wide ? 'nav-tile nav-tile-wide' : 'nav-tile'}>
+      {art
+        ? <img className="nav-tile-art" src={art} alt="" aria-hidden="true" />
+        : <span className="nav-tile-ghost" aria-hidden="true">{glyph}</span>}
+      <span className="nav-tile-glyph" aria-hidden="true">{glyph}</span>
+      <span className="nav-tile-title" style={accent ? { color: 'var(--gold)' } : undefined}>
+        {title}
       </span>
-      <span style={{ fontSize: 18, color: 'var(--accent)', flexShrink: 0 }}>→</span>
+      <span className="nav-tile-sub">{sub}</span>
     </Link>
   )
 }

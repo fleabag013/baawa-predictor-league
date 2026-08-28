@@ -179,6 +179,100 @@ body {
   }
 }
 
+/* ── Dashboard navigation tiles ──
+   Two per row, square on a phone.
+
+   The old layout was one full-width row per destination — nine identical bars
+   stacked down the page, which read as a settings menu and pushed Sidelines
+   and the table below the fold on every phone. Squares halve the scroll depth
+   and give a tap target several times the area, which is the point when the
+   thing is used one-handed on a Saturday afternoon.
+
+   Above 560px a square in a 560px-wide column would be 275px tall, so the
+   aspect ratio is dropped there for a fixed height. */
+.nav-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.nav-tile {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 15px 16px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.nav-tile:hover {
+  background: var(--card-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.nav-tile:active { transform: translateY(0); }
+
+/* The odd one out — currently only Admin — takes the whole row rather than
+   leaving a hole in the grid. A full-width square would be enormous, so it
+   keeps a row's height instead. */
+.nav-tile-wide {
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  min-height: 92px;
+}
+
+/* The character in an otherwise flat tile: the same glyph again, oversized,
+   desaturated and bled off the top-right corner. No image, no licence, nothing
+   extra to load — and it leaves the artwork slot below genuinely free. */
+.nav-tile-ghost {
+  position: absolute;
+  top: -20px;
+  right: -12px;
+  font-size: 88px;
+  line-height: 1;
+  opacity: 0.07;
+  filter: grayscale(1);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* When there is real artwork for a tile it sits here instead, as an <img> and
+   never a CSS url() — a background-image built by interpolating a string is
+   how the profile_background injection got in, and this seam must not
+   reintroduce it. */
+.nav-tile-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.16;
+  filter: grayscale(1) contrast(1.08);
+  pointer-events: none;
+}
+
+.nav-tile-glyph { font-size: 26px; line-height: 1; margin-bottom: auto; position: relative; }
+.nav-tile-title { font-size: 15px; font-weight: 600; position: relative; }
+.nav-tile-sub   { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; position: relative; }
+
+@media (min-width: 560px) {
+  .nav-tile { aspect-ratio: auto; height: 130px; }
+  .nav-tile-wide { min-height: 0; height: 96px; }
+}
+
+/* On the narrowest phones the second line stops fitting in two columns; the
+   title alone still says where the tile goes. */
+@media (max-width: 330px) {
+  .nav-tile-sub { display: none; }
+}
+
 /* ── Global footer — static, scrolls with page content ── */
 .app-footer {
   text-align: center;
