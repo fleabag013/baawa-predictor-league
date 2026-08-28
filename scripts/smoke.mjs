@@ -63,6 +63,106 @@ for (const [what, ok] of journeyChecks) {
   console.log(`  ${ok ? 'OK  ' : 'FAIL'} /payment ${what}`)
 }
 
+// ── the upset card, with data ────────────────────────────────────────────────
+//
+// Every route check above runs against an unreachable backend, so the
+// leaderboard renders its spinner and the upset card is never exercised at all.
+// A card that only appears when there IS an upset is exactly the kind of thing
+// that ships broken. This stubs PostgREST and asserts the rendered result.
+const ctx2 = await b.newContext()
+await ctx2.addInitScript(([key, value]) => {
+  try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
+}, ['sb-placeholder-auth-token', JSON.stringify(session)])
+
+const STUBS = {
+  'leagues': [{ id: 1, slug: 'bpl-1', name: 'Baawa Premier League', sequence: 1,
+                first_gw: 1, last_gw: 5, status: 'active',
+                starts_at: '2026-08-21', ends_at: '2026-09-20', entry_fee: 500 }],
+  'standings': [{ player_id: '00000000-0000-0000-0000-000000000001', username: 'flea',
+                  full_name: 'Flea', club: 'Arsenal FC', club_crest: null, points: 12,
+                  exact_scores: 2, correct_outcomes: 6, joker_points: 0,
+                  wildcard_saves: 0, picks_made: 10, rank: 1, ordering: 1 }],
+  'prize_split': { admin_pc: 10, first_pc: 50, second_pc: 27, third_pc: 13 },
+  'league_entries': [{ league_id: 1, player_id: '00000000-0000-0000-0000-000000000001',
+                       paid: true, joined_at: '2026-08-20T00:00:00Z' }],
+  'rpc/league_pot': [{ entry_fee: 500, paid: 22, entered: 25, pot: 11000 }],
+  'gameweek_upsets': [{ gameweek: 1, match_id: 101, home: 'Arsenal FC', away: 'Coventry City',
+                        home_logo: null, away_logo: null, home_score: 0, away_score: 2,
+                        outcome: 'away', chance_pc: 9, callers: ['tinku', 'monty'],
+                        exact_callers: ['monty'], gameweek_complete: true }],
+}
+await ctx2.route('**/placeholder.supabase.co/**', async route => {
+  const path = new URL(route.request().url()).pathname.replace('/rest/v1/', '')
+  if (path.startsWith('/auth/v1/user')) {
+    return route.fulfill({ json: { id: '00000000-0000-0000-0000-000000000001',
+                                   aud: 'authenticated', role: 'authenticated' } })
+  }
+  const key = Object.keys(STUBS).find(k => path === k)
+  if (key) return route.fulfill({ json: STUBS[key] })
+  return route.fulfill({ json: [] })
+})
+
+const p2 = await ctx2.newPage()
+const errors2 = []
+p2.on('pageerror', e => errors2.push(e.message))
+await p2.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
+await p2.waitForFunction(
+  () => /Upset of the gameweek/i.test(document.body.innerText ?? ''),
+  null, { timeout: 15000 },
+).catch(() => {})
+const lb = (await p2.textContent('body') ?? '')
+const upsetChecks = [
+  ['card is on the page',        /Upset of the gameweek/i.test(lb)],
+  ['names the fixture',          /Arsenal FC/.test(lb) && /Coventry City/.test(lb)],
+  ['shows the score',            /0.2/.test(lb)],
+  // The market's number, not one the app made up. If this ever disagrees with
+  // the odds bar on the fixture the whole card stops being trustworthy.
+  ['quotes the market chance',   /9%/.test(lb)],
+  ['credits the callers',        /tinku/.test(lb) && /monty/.test(lb)],
+  ['singles out the exact call', /had the exact score/i.test(lb)],
+  ['standings still render',     /Baawa Premier League/.test(lb)],
+  ['no uncaught errors',         errors2.length === 0],
+]
+for (const [what, ok] of upsetChecks) {
+  if (!ok) bad++
+  console.log(`  ${ok ? 'OK  ' : 'FAIL'} /leaderboard ${what}${ok ? '' : '  ' + (errors2[0] ?? '')}`)
+}
+
+// The card is a garnish; the standings are the page. Migration 0028 has to be
+// applied to production for the view to exist at all, so "the view is missing"
+// is a real state, not a hypothetical — and it must not take the leaderboard
+// down with it. This is why the upsets fetch sits outside the Promise.all.
+const ctx3 = await b.newContext()
+await ctx3.addInitScript(([key, value]) => {
+  try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
+}, ['sb-placeholder-auth-token', JSON.stringify(session)])
+await ctx3.route('**/placeholder.supabase.co/**', async route => {
+  const path = new URL(route.request().url()).pathname.replace('/rest/v1/', '')
+  if (path === 'gameweek_upsets') {
+    return route.fulfill({ status: 404, json: { code: '42P01', message: 'relation does not exist' } })
+  }
+  if (path.startsWith('/auth/v1/user')) {
+    return route.fulfill({ json: { id: '00000000-0000-0000-0000-000000000001' } })
+  }
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+const p3 = await ctx3.newPage()
+await p3.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
+await p3.waitForFunction(
+  () => /Baawa Premier League/.test(document.body.innerText ?? ''),
+  null, { timeout: 15000 },
+).catch(() => {})
+const lb3 = (await p3.textContent('body') ?? '')
+const degradeChecks = [
+  ['survives a missing upsets view', /Baawa Premier League/.test(lb3) && /11,000/.test(lb3)],
+  ['and shows no card',             !/Upset of the gameweek/i.test(lb3)],
+]
+for (const [what, ok] of degradeChecks) {
+  if (!ok) bad++
+  console.log(`  ${ok ? 'OK  ' : 'FAIL'} /leaderboard ${what}`)
+}
+
 await b.close()
 console.log(bad === 0 ? '\n  every route renders, zero uncaught errors' : `\n  ${bad} check(s) failed`)
 if (bad > 0) process.exitCode = 1

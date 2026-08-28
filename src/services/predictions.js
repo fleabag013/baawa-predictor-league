@@ -437,6 +437,25 @@ export async function getLeaguePot(leagueId) {
   return data?.[0] ?? { entry_fee: 0, paid: 0, entered: 0, pot: 0 }
 }
 
+/**
+ * Upset of the gameweek — the finished match whose actual result the market
+ * rated least likely, and who called it.
+ *
+ * Newest completed gameweek first. A gameweek still in progress comes back too,
+ * flagged incomplete, so the card can say "so far" rather than crowning a
+ * winner at half past five on a Saturday.
+ */
+export async function getUpsets(leagueId) {
+  const { data, error } = await supabase
+    .from('gameweek_upsets')
+    .select('gameweek, match_id, home, away, home_logo, away_logo, home_score, '
+          + 'away_score, outcome, chance_pc, callers, exact_callers, gameweek_complete')
+    .eq('league_id', leagueId)
+    .order('gameweek', { ascending: false })
+  if (error) throw friendly(error, 'Could not load the upsets.')
+  return data ?? []
+}
+
 // ── time helpers ─────────────────────────────────────────────────────────────
 
 export const LOCK_MINUTES = 60

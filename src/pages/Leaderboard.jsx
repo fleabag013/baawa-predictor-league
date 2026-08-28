@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
-import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit, getLeaguePot } from '../services/predictions'
+import UpsetCard from '../components/UpsetCard'
+import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets } from '../services/predictions'
 
 /**
  * Per-league standings.
@@ -49,6 +50,7 @@ export default function Leaderboard() {
   const [loading,  setLoading]  = useState(true)
   const [fetchedAt, setFetchedAt] = useState(null)
   const [split, setSplit] = useState(null)
+  const [upset, setUpset] = useState(null)
   const [, setTick] = useState(0)   // re-render so "X mins ago" stays honest
 
   // Standings are recomputed server-side by the sync, not here — so this only
@@ -78,6 +80,17 @@ export default function Leaderboard() {
         setSplit(prizeSplit)
         setFetchedAt(Date.now())
         void entries
+
+        // Separate from the Promise.all on purpose. The upset is a garnish;
+        // the standings are the page. If gameweek_upsets is missing or errors
+        // the leaderboard must still render, so this failure is swallowed
+        // rather than allowed to reject alongside the load that matters.
+        try {
+          const ups = await getUpsets(lg.id)
+          if (active && ups.length > 0) setUpset(ups[0])
+        } catch (err) {
+          console.warn('[leaderboard] upsets unavailable:', err.message)
+        }
       } catch (err) {
         console.warn('[leaderboard] load failed:', err.message)
       } finally {
@@ -164,6 +177,8 @@ export default function Leaderboard() {
             </div>
           </div>
         )}
+
+        {upset && <UpsetCard upset={upset} />}
 
         {rows.length === 0 ? (
           <div style={{ background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)', padding: '48px 24px', textAlign: 'center' }}>
