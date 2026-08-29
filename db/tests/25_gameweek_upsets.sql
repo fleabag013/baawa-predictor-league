@@ -132,5 +132,75 @@ begin
 end $$;
 rollback;
 
+-- ------------------------------------------- 87. the favourite winning is not a shock
+--
+-- The bug this section exists for: GW2 showed "Biggest shock so far — Crystal
+-- Palace 1-4 Man City, 58.5%". City were the favourites and City won. The view
+-- ranked by lowest chance without ever asking whether that chance was low, so
+-- in a gameweek with few finished, priced matches the ranking had nothing to
+-- choose between and promoted a routine favourite's win.
+begin;
+delete from matches where gameweek = 12;
+do $$
+declare lg bigint; r record; n int;
+begin
+  select id into lg from leagues where 12 between first_gw and last_gw;
+
+  -- Exactly the shape of the live bug: one finished priced match in the week,
+  -- and the favourite won it. 1/1.55 over the overround is about 58%.
+  insert into matches (league_id, external_id, gameweek, home, away, kickoff,
+                       home_score, away_score, status,
+                       odds_home, odds_draw, odds_away) values
+    (lg,'fav_a',12,'Crystal Palace','Man City', now() - interval '2 days',
+     1,4,'finished', 6.50, 4.30, 1.55);
+
+  select count(*) into n from gameweek_upsets where league_id = lg and gameweek = 12;
+  assert n = 0,
+    '87a FAILED: the market favourite winning was reported as the biggest shock';
+  raise notice 'ok   87a a favourite winning is not an upset, even when it is the only match';
+
+  -- A whole gameweek of favourites holding serve produces no card at all,
+  -- rather than crowning the least boring of them.
+  insert into matches (league_id, external_id, gameweek, home, away, kickoff,
+                       home_score, away_score, status,
+                       odds_home, odds_draw, odds_away) values
+    (lg,'fav_b',12,'Arsenal','Burnley', now() - interval '2 days',
+     3,0,'finished', 1.20, 7.00, 15.00),
+    (lg,'fav_c',12,'Liverpool','Leeds', now() - interval '2 days',
+     2,0,'finished', 1.40, 5.00,  8.00);
+  select count(*) into n from gameweek_upsets where league_id = lg and gameweek = 12;
+  assert n = 0, '87b FAILED: a gameweek where every favourite won still produced an upset';
+  raise notice 'ok   87b a week of favourites holding serve shows nothing at all';
+
+  -- Add one genuine turn-up and the card comes back, on that match.
+  insert into matches (league_id, external_id, gameweek, home, away, kickoff,
+                       home_score, away_score, status,
+                       odds_home, odds_draw, odds_away) values
+    (lg,'fav_d',12,'Everton','Man City', now() - interval '2 days',
+     2,1,'finished', 6.50, 4.30, 1.55);
+  select * into r from gameweek_upsets where league_id = lg and gameweek = 12;
+  assert found, '87c FAILED: a real underdog win produced no upset';
+  assert r.match_id = (select id from matches where external_id = 'fav_d'),
+    format('87c FAILED: picked %s v %s', r.home, r.away);
+  assert r.chance_pc < 50,
+    format('87c FAILED: an upset came back at %s%%, which is not an upset', r.chance_pc);
+  raise notice 'ok   87c the underdog result is found once one exists, at %', r.chance_pc;
+
+  -- A joint favourite is still a favourite. Two outcomes at the same shortest
+  -- price means the market had no single call, so neither counts as beating it.
+  delete from matches where gameweek = 12;
+  insert into matches (league_id, external_id, gameweek, home, away, kickoff,
+                       home_score, away_score, status,
+                       odds_home, odds_draw, odds_away) values
+    (lg,'fav_e',12,'Brentford','Brighton', now() - interval '2 days',
+     0,1,'finished', 2.50, 3.60, 2.50);
+  select count(*) into n from gameweek_upsets where league_id = lg and gameweek = 12;
+  assert n = 0, '87d FAILED: a joint-favourite result was called an upset';
+  raise notice 'ok   87d sharing the shortest price is not beating the market';
+
+  raise notice '== 87. an upset has to beat the market favourite, not just rank lowest';
+end $$;
+rollback;
+
 \echo ''
 \echo '  SUITE 25 PASSED'
