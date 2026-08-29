@@ -143,11 +143,11 @@ export default function Dashboard() {
             </Panel>
 
             <div className="nav-grid" style={{ marginTop: 12 }}>
-              <NavTile to="/leaderboard" glyph="📊" title="Leaderboard"
+              <NavTile art="/tiles/medals.webp" to="/leaderboard" glyph="📊" title="Leaderboard"
                 sub="Standings & the pot — open to everyone" />
-              <NavTile to="/table" glyph="🏆" title="PL Table"
+              <NavTile art="/tiles/trophy.webp" to="/table" glyph="🏆" title="PL Table"
                 sub="The real one, your club marked" />
-              <NavTile to="/rules" glyph="📖" title="Rules" wide
+              <NavTile art="/tiles/whistle.webp" to="/rules" glyph="📖" title="Rules" wide
                 sub="Scoring, chips, tiebreaks & prizes" />
             </div>
 
@@ -185,21 +185,21 @@ export default function Dashboard() {
             {/* Eight tiles is four clean rows. Admin is the ninth and would
                 leave a hole, so it takes the full width instead. */}
             <div className="nav-grid">
-              <NavTile to="/predictions" glyph="⚽" title="Predictions"
+              <NavTile art="/tiles/ball.webp" to="/predictions" glyph="⚽" title="Predictions"
                 sub="Scores · joker & wildcard" />
-              <NavTile to="/picks-left" glyph="📋" title="Picks Left"
+              <NavTile art="/tiles/teamsheet.webp" to="/picks-left" glyph="📋" title="Picks Left"
                 sub={left > 0 ? `${left} match${left === 1 ? '' : 'es'} still open` : 'Everything is picked'} />
-              <NavTile to="/leaderboard" glyph="📊" title="Leaderboard"
+              <NavTile art="/tiles/medals.webp" to="/leaderboard" glyph="📊" title="Leaderboard"
                 sub="Standings, pot & your rank" />
-              <NavTile to="/sidelines" glyph="💬" title="Sidelines"
+              <NavTile art="/tiles/dugout.webp" to="/sidelines" glyph="💬" title="Sidelines"
                 sub="Banter & locked pick sheets" />
-              <NavTile to="/fixtures" glyph="📅" title="Matches"
+              <NavTile art="/tiles/pitch.webp" to="/fixtures" glyph="📅" title="Matches"
                 sub="Every fixture, by gameweek" />
-              <NavTile to="/table" glyph="🏆" title="PL Table"
+              <NavTile art="/tiles/trophy.webp" to="/table" glyph="🏆" title="PL Table"
                 sub="The real one, your club marked" />
-              <NavTile to={`/player/${user.id}`} glyph="👤" title="Your Profile"
+              <NavTile art="/tiles/shirt.webp" to={`/player/${user.id}`} glyph="👤" title="Your Profile"
                 sub="Past leagues & career points" />
-              <NavTile to="/rules" glyph="📖" title="Rules"
+              <NavTile art="/tiles/whistle.webp" to="/rules" glyph="📖" title="Rules"
                 sub="Scoring, chips & prizes" />
               {profile?.is_admin && (
                 <NavTile to="/admin" glyph="🔧" title="Admin" accent wide
@@ -464,7 +464,6 @@ function NavTile({ to, glyph, title, sub, accent, wide, art }) {
       {art
         ? <img className="nav-tile-art" src={art} alt="" aria-hidden="true" />
         : <span className="nav-tile-ghost" aria-hidden="true">{glyph}</span>}
-      <span className="nav-tile-glyph" aria-hidden="true">{glyph}</span>
       <span className="nav-tile-title" style={accent ? { color: 'var(--gold)' } : undefined}>
         {title}
       </span>

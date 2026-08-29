@@ -271,6 +271,111 @@ body {
   user-select: none;
 }
 
+/* Photographic tile art.
+   Blended rather than faded. The photographs are dark-on-dark, so `screen`
+   drops the near-black nine tenths of each frame into the card entirely and
+   leaves only the highlight — the floodlight, the rim of the trophy, the
+   sheen on the seats — which is why one file works on both themes instead of
+   needing a light and a dark cut. Light mode flips to `multiply`, where the
+   same photograph reads as a faint warm shadow instead. */
+.nav-tile-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 1;
+  /* Fade the photograph out where the label sits, rather than laying a scrim
+     over it. A scrim would have to be painted between the image and the text,
+     which means z-index juggling on every span; masking the image itself needs
+     none of that and keeps the top of the tile at full strength. */
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.7) 22%, #000 44%);
+  mask-image: linear-gradient(to top, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.7) 22%, #000 44%);
+}
+:root[data-theme="light"] .nav-tile-art {
+  mix-blend-mode: multiply;
+  opacity: 0.42;
+}
+
+/* ── Dashboard navigation tiles ──
+   Two per row, square on a phone.
+
+   The old layout was one full-width row per destination — nine identical bars
+   stacked down the page, which read as a settings menu and pushed Sidelines
+   and the table below the fold on every phone. Squares halve the scroll depth
+   and give a tap target several times the area, which is the point when the
+   thing is used one-handed on a Saturday afternoon.
+
+   Above 560px a square in a 560px-wide column would be 275px tall, so the
+   aspect ratio is dropped there for a fixed height. */
+.nav-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.nav-tile {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 15px 16px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.nav-tile:hover {
+  background: var(--card-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.nav-tile:active { transform: translateY(0); }
+
+/* The odd one out — currently only Admin — takes the whole row rather than
+   leaving a hole in the grid. A full-width square would be enormous, so it
+   keeps a row's height instead. */
+.nav-tile-wide {
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  min-height: 92px;
+}
+
+/* The character in an otherwise flat tile: the same glyph again, oversized,
+   desaturated and bled off the top-right corner. No image, no licence, nothing
+   extra to load — and it leaves the artwork slot below genuinely free. */
+.nav-tile-ghost {
+  position: absolute;
+  top: -20px;
+  right: -12px;
+  font-size: 88px;
+  line-height: 1;
+  opacity: 0.07;
+  filter: grayscale(1);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Drawn marks — inline SVG, so the stroke picks up the tile's own text colour
+   and one drawing serves both themes. Sits where the ghost glyph would. */
+.nav-tile-mark {
+  position: absolute;
+  top: -8px;
+  right: -18px;
+  width: 118px;
+  color: var(--text);
+  opacity: 0.10;
+  pointer-events: none;
+}
+.nav-tile-mark svg { width: 100%; height: auto; display: block; }
+
 /* When there is real artwork for a tile it sits here instead, as an <img> and
    never a CSS url() — a background-image built by interpolating a string is
    how the profile_background injection got in, and this seam must not
@@ -286,9 +391,25 @@ body {
   pointer-events: none;
 }
 
-.nav-tile-glyph { font-size: 26px; line-height: 1; margin-bottom: auto; position: relative; }
-.nav-tile-title { font-size: 15px; font-weight: 600; position: relative; }
-.nav-tile-sub   { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; position: relative; }
+/* The label sits on a photograph, so it carries its own contrast rather than
+   relying on the image being faded out underneath it. The halo is the tile's
+   own background colour, so one rule covers both themes — a dark glow on
+   dark, a bone glow on light — and the picture stays at full strength all the
+   way down instead of being masked away to make room for text. */
+.nav-tile-title,
+.nav-tile-sub {
+  position: relative;
+  text-shadow: 0 1px 2px var(--card), 0 0 7px var(--card), 0 0 14px var(--card);
+}
+.nav-tile-title { font-size: 15px; font-weight: 600; }
+.nav-tile-sub   { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; }
+
+/* Light mode only. --text-muted is tuned for a flat card, and over a
+   mid-tone photograph at this size it stops being readable — the halo alone
+   does not rescue it. Darkened here rather than globally, because everywhere
+   else in the app the muted tone is sitting on a plain background and is
+   correct as it is. */
+:root[data-theme="light"] .nav-tile-sub { color: #46543F; }
 
 @media (min-width: 560px) {
   .nav-tile { aspect-ratio: auto; height: 130px; }
