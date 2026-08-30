@@ -158,6 +158,47 @@ async function refreshStandings(supabase, apiKey) {
   }
 }
 
+/**
+ * ESPN results, applied on EVERY tick — not only when football-data.org falls
+ * over.
+ *
+ * It used to live in the catch block, on the assumption that football-data was
+ * the source of truth for results and ESPN was an emergency stand-in. That
+ * assumption is wrong on the free tier: football-data explicitly delays scores
+ * and schedules, and in practice it left Saturday's matches at TIMED with null
+ * scores a full day later. Results only ever reached us on ticks where the
+ * primary feed happened to fail outright, which is a coin toss, not a design.
+ *
+ * So football-data supplies the fixture list, the matchdays and the crests —
+ * the things it is reliably good at — and ESPN supplies what actually
+ * happened.
+ *
+ * Never throws: a results feed being down must not take the fixture sync,
+ * the pick publication or the scoring down with it.
+ */
+async function applyEspnResults(supabase) {
+  try {
+    const rows = await fetchEspnResults()
+    if (!rows.length) return { rows: 0 }
+    const { data, error } = await supabase.rpc('sync_espn_scores', { p_rows: rows })
+    if (error) {
+      console.error('[sync] espn rpc failed:', error.message)
+      return { error: error.message }
+    }
+    // Unmatched finished results mean a club naming variant we do not know
+    // about. Add it to team_aliases; until then those scores are lost — and
+    // now that ESPN is the primary results feed, "lost" means nobody gets
+    // points for that match at all.
+    if (data?.unmatched > 0) {
+      console.warn(`[sync] espn: ${data.unmatched} results matched no fixture — check team_aliases`)
+    }
+    return data
+  } catch (e) {
+    console.warn('[sync] espn results failed:', e.message)
+    return { error: e.message }
+  }
+}
+
 // ── handler ───────────────────────────────────────────────────────────────────
 
 export default async function handler(req, res) {
@@ -182,24 +223,7 @@ export default async function handler(req, res) {
     // football-data is down or rate-limited. Try ESPN for RESULTS — it cannot
     // give us fixtures (different ids entirely), but it can tell us what
     // finished, which is the part players notice within minutes.
-    let espn = null
-    try {
-      const rows = await fetchEspnResults()
-      if (rows.length) {
-        const { data, error } = await supabase.rpc('sync_espn_scores', { p_rows: rows })
-        if (error) console.error('[sync] espn fallback rpc failed:', error.message)
-        else {
-          espn = data
-          // Unmatched finished results mean a club naming variant we do not
-          // know about. Add it to team_aliases; until then those scores are lost.
-          if (data?.unmatched > 0) {
-            console.warn(`[sync] espn: ${data.unmatched} results matched no fixture — check team_aliases`)
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('[sync] espn fallback also failed:', e.message)
-    }
+    const espn = await applyEspnResults(supabase)
 
     // Either way, still run the database side: pick sheets need publishing and
     // scores need recalculating, and neither depends on any feed being up.
@@ -214,7 +238,7 @@ export default async function handler(req, res) {
     return res.status(err.retryable ? 429 : 502).json({
       error: err.message,
       ranWithoutFeed: true,
-      espnFallback: espn,
+      espn,
       announced,
       odds,
       ...data,
@@ -222,6 +246,14 @@ export default async function handler(req, res) {
   }
 
   const rows = toRows(fixtures)
+
+  // Order matters. ESPN writes results first, then sync_all() upserts the
+  // fixture list and finishes by scoring every league — so a result that
+  // landed this tick is paid this tick rather than fifteen minutes later.
+  // Safe only because migration 0030 stops the football-data upsert reverting
+  // a finished match to 'scheduled'; before that guard, this order would have
+  // undone every result ESPN had just written.
+  const espn = await applyEspnResults(supabase)
 
   const { data, error } = await supabase.rpc('sync_all', { p_matches: rows })
   if (error) {
@@ -242,6 +274,6 @@ export default async function handler(req, res) {
 
   console.log('[sync] ok', JSON.stringify(data), `${Date.now() - started}ms`)
   return res.status(200).json({
-    ok: true, ms: Date.now() - started, announced, odds, standings, ...data,
+    ok: true, ms: Date.now() - started, espn, announced, odds, standings, ...data,
   })
 }
