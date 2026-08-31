@@ -10,6 +10,7 @@ import {
   getCurrentLeague, getLeagueMatches, getMyPredictions, getMyChips,
   getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs,
 } from '../services/predictions'
+import { withTimeout } from '../utils/promise'
 
 /**
  * The hub. Laid out like the World Cup dashboard, because that layout was
@@ -19,6 +20,8 @@ import {
  * Changed for this season: two chips instead of one, bonus picks gone, and the
  * league banner names the current league rather than the tournament.
  */
+const LOAD_TIMEOUT_MS = 8000
+
 export default function Dashboard() {
   const nav = useNavigate()
   const { user, profile, profileError, hasPaid, isAdmin } = useAuth()
@@ -37,17 +40,25 @@ export default function Dashboard() {
   useEffect(() => {
     let active = true
     ;(async () => {
-      if (!user?.id) return
+      // Without setLoading(false) this returned with the spinner still up and
+      // nothing ever taking it down — one of the three ways the app "would not
+      // open".
+      if (!user?.id) { setLoading(false); return }
       try {
-        const lg = await getCurrentLeague()
+        // Bounded. supabase-js rejects when a request fails, but a connection
+        // that hangs open never settles at all, and this whole block sits
+        // behind `loading` — so a stalled phone network meant a spinner that
+        // ran until the app was killed. Now it ends in the catch, and the page
+        // renders whatever the cache had.
+        const lg = await withTimeout(getCurrentLeague(), LOAD_TIMEOUT_MS)
         if (!lg || !active) { setLoading(false); return }
-        const [matches, entries, standings] = await Promise.all([
+        const [matches, entries, standings] = await withTimeout(Promise.all([
           getLeagueMatches(lg.id), getMyEntries(), getStandings(lg.id),
-        ])
-        const [preds, chips] = await Promise.all([
+        ]), LOAD_TIMEOUT_MS)
+        const [preds, chips] = await withTimeout(Promise.all([
           getMyPredictions(matches.map(m => m.id), user.id),
           getMyChips(lg.id, user.id),
-        ])
+        ]), LOAD_TIMEOUT_MS)
         if (!active) return
 
         const now  = Date.now()
@@ -86,9 +97,12 @@ export default function Dashboard() {
     catch (err) { setNotice(err.message) }
   }
 
+  // A bare spinner on a dark page is indistinguishable from a crash, which is
+  // precisely how a slow load got reported as "the app is not opening".
   if (loading) return (
-    <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center' }}>
+    <div className="page fade-in" style={{ alignItems: 'center', justifyContent: 'center', gap: 14 }}>
       <span className="spinner" />
+      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading your dashboard…</div>
     </div>
   )
 
@@ -384,17 +398,36 @@ function EditRow({ value, onChange, onSave, onCancel, busy, placeholder, big }) 
  * Wrapped in try/catch because sessionStorage throws outright in some private
  * browsing modes, and a cache miss must never be able to take the page down.
  */
-const CACHE_KEY = 'bpl_dash'
+export const CACHE_KEY = 'bpl_dash'
+
+// localStorage, not sessionStorage.
+//
+// sessionStorage dies with the tab, and a phone home-screen app is a tab that
+// gets killed constantly — so in practice every single open was a cold one,
+// staring at a spinner while three round trips completed. localStorage
+// survives, so every open after the first paints immediately.
+//
+// Bounded, because a stale dashboard is worse than a slow one: a cache from
+// last week would show last week's points as though they were current. Six
+// hours is comfortably inside a gameweek and comfortably outside a match.
+// It is still only a head start — the real data replaces it the moment it
+// lands, exactly as before.
+const CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000
 
 function readCache() {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY)
-    return raw ? JSON.parse(raw) : null
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (!raw) return null
+    const { at, value } = JSON.parse(raw)
+    if (!at || Date.now() - at > CACHE_MAX_AGE_MS) return null
+    return value
   } catch { return null }
 }
 
 function writeCache(value) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(value)) } catch { /* ignore */ }
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), value }))
+  } catch { /* ignore */ }
 }
 
 // ── pieces ───────────────────────────────────────────────────────────────────

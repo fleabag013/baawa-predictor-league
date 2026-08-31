@@ -13,10 +13,11 @@
  *
  * Three properties worth keeping:
  *
- *   - ONE refresh, however many requests race into the same expiry. A page
- *     mount fires four queries; without sharing the promise that is four
- *     refresh calls, and a refresh token can only be spent once — the losers
- *     would get 400s and sign the player out.
+ *   - ONE refresh, however many requests race into the same expiry, and it is
+ *     supabase-js's own refresh rather than a second one competing with it.
+ *     A refresh token may be spent once; two refreshes racing means the loser
+ *     is told the token was already used, and the client's answer to that is
+ *     to sign the player out.
  *   - Never retry /auth/v1/ itself. Retrying a failed refresh with the same
  *     dead token is a loop.
  *   - Retry exactly once. If the second attempt still says 401, the token is
@@ -36,8 +37,24 @@ export function createAuthAwareFetch(getClient, baseFetch = fetch) {
     if (!client) return res
 
     try {
-      // Shared, so simultaneous 401s spend one refresh token between them.
-      refreshing ??= client.auth.refreshSession()
+      // getSession(), NOT refreshSession().
+      //
+      // This is the fix for players being silently signed out. Refresh tokens
+      // rotate: each one may be spent once. `autoRefreshToken: true` means
+      // supabase-js is already running its own refresh loop in the background,
+      // and refreshSession() here forced a SECOND, competing refresh. Whichever
+      // lost the race got "Invalid Refresh Token: Already Used", and the client
+      // responds to that by clearing the stored session — so the next time you
+      // opened the app you were at the login screen with no idea why.
+      //
+      // getSession() returns the current token and refreshes only if it has
+      // actually expired, under the same internal lock the background loop
+      // uses. One refresh, one winner, no matter who asks.
+      //
+      // Sharing the promise below still matters for a different reason: it
+      // keeps a burst of simultaneous 401s from queueing four separate waits
+      // on that lock.
+      refreshing ??= client.auth.getSession()
         .finally(() => { refreshing = null })
       const { data, error } = await refreshing
       if (error || !data?.session?.access_token) return res

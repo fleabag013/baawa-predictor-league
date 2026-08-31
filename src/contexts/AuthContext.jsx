@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { withTimeout } from '../utils/promise'
 
 /**
  * Auth state, backed by the Supabase session.
@@ -38,13 +39,7 @@ const AuthContext = createContext(null)
  */
 const PAID_CHECK_TIMEOUT_MS = 6000
 
-function withTimeout(promise, ms) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms)),
-  ])
-}
+
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)

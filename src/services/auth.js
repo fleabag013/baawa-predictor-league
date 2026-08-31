@@ -148,6 +148,10 @@ export async function updateClub(playerId, club) {
 }
 
 export async function signOut() {
+  // The dashboard cache outlives the tab now, so signing out has to take it
+  // with it — otherwise the next person to open the app on a shared phone
+  // gets a flash of the previous player's points before the login screen.
+  try { localStorage.removeItem('bpl_dash') } catch { /* ignore */ }
   const { error } = await supabase.auth.signOut()
   if (error) throw new Error(error.message)
 }

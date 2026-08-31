@@ -15,14 +15,24 @@ const ok = (what, cond, extra = '') => {
 }
 const res = (status, url = 'https://x.supabase.co/rest/v1/players') => ({ status, url })
 
+// The stub deliberately exposes BOTH methods, and refreshSession() blows up.
+// Calling it is the bug this suite now guards: refreshSession() forces a second
+// refresh competing with supabase-js's own background loop, they spend the same
+// rotating token, and the loser is told it was already used — at which point
+// the client clears the session and the player finds themselves at the login
+// screen. getSession() refreshes only if the token has actually expired, under
+// the lock the background loop already holds.
 function clientWith(session, { fail = false, onRefresh = () => {} } = {}) {
   return {
     auth: {
-      refreshSession: async () => {
+      getSession: async () => {
         onRefresh()
         await new Promise(r => setTimeout(r, 5))
         return fail ? { data: null, error: new Error('refresh token used') }
                     : { data: { session: { access_token: session } }, error: null }
+      },
+      refreshSession: async () => {
+        throw new Error('refreshSession() must not be called — it races the background refresh')
       },
     },
   }
@@ -103,10 +113,29 @@ function clientWith(session, { fail = false, onRefresh = () => {} } = {}) {
   ok('no client yet -> the 401 is returned, not a crash', r.status === 401)
 }
 {
-  const throwing = { auth: { refreshSession: async () => { throw new Error('offline') } } }
+  const throwing = { auth: { getSession: async () => { throw new Error('offline') } } }
   const f = createAuthAwareFetch(() => throwing, async () => res(401))
   const r = await f('https://x.supabase.co/rest/v1/players', {})
   ok('a refresh that throws is caught', r.status === 401)
+}
+
+{
+  // The regression guard, stated outright: a 401 must go through getSession()
+  // and must never call refreshSession(). This is the bug that signed players
+  // out between visits.
+  let refreshCalls = 0, getCalls = 0
+  const client = {
+    auth: {
+      getSession: async () => { getCalls++; return { data: { session: { access_token: 'new' } }, error: null } },
+      refreshSession: async () => { refreshCalls++; return { data: null, error: new Error('used') } },
+    },
+  }
+  let n = 0
+  const base = async () => (++n === 1 ? res(401) : res(200))
+  const f = createAuthAwareFetch(() => client, base)
+  const r = await f('https://x.supabase.co/rest/v1/players', {})
+  ok('recovers through getSession', r.status === 200 && getCalls === 1, `get=${getCalls}`)
+  ok('never spends a second refresh token', refreshCalls === 0, `refreshSession called ${refreshCalls}x`)
 }
 
 console.log(bad === 0 ? '\n  auth retry: one refresh, one retry, and never on /auth/v1/'
