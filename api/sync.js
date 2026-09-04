@@ -89,12 +89,17 @@ async function flushAnnouncements(supabase) {
  * Never throws.
  */
 async function refreshOdds(supabase) {
-  if (!oddsConfigured()) return null
+  // Every exit says why. This function used to return a bare `null` from three
+  // different branches, so "odds have not refreshed since 21 August" came with
+  // no clue as to which — a missing key, a failing precondition and an
+  // unexpected throw all looked identical from the outside, and none of them
+  // appeared in the response at all.
+  if (!oddsConfigured()) return { skipped: 'ODDS_API_KEY not set in this environment' }
   try {
     const { data: due, error: dueErr } = await supabase.rpc('odds_due')
     if (dueErr) {
       console.warn('[sync] odds_due failed:', dueErr.message)
-      return null
+      return { error: `odds_due: ${dueErr.message}` }
     }
     if (due !== true) return { skipped: 'not due' }
 
@@ -121,7 +126,7 @@ async function refreshOdds(supabase) {
     return { ...data, credits_remaining: remaining }
   } catch (err) {
     console.warn('[sync] odds refresh threw:', err.message)
-    return null
+    return { error: `threw: ${err.message}` }
   }
 }
 
@@ -140,7 +145,7 @@ async function refreshStandings(supabase, apiKey) {
     const { data: due, error: dueErr } = await supabase.rpc('standings_due')
     if (dueErr) {
       console.warn('[sync] standings_due failed:', dueErr.message)
-      return null
+      return { error: `standings_due: ${dueErr.message}` }
     }
     if (due !== true) return { skipped: 'not due' }
 
