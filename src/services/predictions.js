@@ -116,9 +116,23 @@ async function friendlyWrite(error, fallback) {
 
 // ── leagues ──────────────────────────────────────────────────────────────────
 
+/**
+ * Is nobody signed in?
+ *
+ * getSession() reads the stored session — no network call — so asking this on
+ * every read costs nothing. It decides which table to query: a signed-out
+ * visitor is sent to the public_* views, which carry the same rows minus the
+ * columns that belong to the people in the league.
+ */
+async function isGuest() {
+  const { data } = await supabase.auth.getSession()
+  return !data?.session
+}
+
 export async function getLeagues() {
+  const guest = await isGuest()
   const { data, error } = await supabase
-    .from('leagues')
+    .from(guest ? 'public_leagues' : 'leagues')
     .select('id, slug, name, sequence, first_gw, last_gw, status, starts_at, ends_at, entry_fee')
     .order('sequence')
   if (error) throw friendly(error, 'Could not load leagues.')
@@ -309,9 +323,17 @@ export async function clearChip({ leagueId, playerId, gameweek, kind }) {
  * was only as correct as whoever loaded it last.
  */
 export async function getStandings(leagueId) {
+  const guest = await isGuest()
+  // A guest gets neither full_name nor player_id: one is somebody's legal name,
+  // the other is the deep link to their profile. Asking for them here would
+  // fail anyway — they do not exist on the guest view — but the column list is
+  // where the decision is legible.
+  const columns = guest
+    ? 'username, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering'
+    : 'player_id, username, full_name, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering'
   const { data, error } = await supabase
-    .from('standings')
-    .select('player_id, username, full_name, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering')
+    .from(guest ? 'public_standings' : 'standings')
+    .select(columns)
     .eq('league_id', leagueId)
     .order('ordering')
   if (error) throw friendly(error, 'Could not load the leaderboard.')

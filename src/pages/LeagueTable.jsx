@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
 import FormDots from '../components/FormDots'
+import GuestBanner from '../components/GuestBanner'
 import { getLeagueTable, getClubForm } from '../services/predictions'
 
 /**
@@ -15,7 +16,7 @@ import { getLeagueTable, getClubForm } from '../services/predictions'
  */
 export default function LeagueTable() {
   const nav = useNavigate()
-  const { profile } = useAuth()
+  const { profile, user } = useAuth()
   const [rows, setRows] = useState([])
   const [form, setForm] = useState({})
   const [loading, setLoading] = useState(true)
@@ -37,8 +38,12 @@ export default function LeagueTable() {
       <div style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
           <BaawaHeader page="table" />
-          <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>
+          {user
+            ? <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>
+            : <Link className="nav-btn" to="/leaderboard">← League</Link>}
         </div>
+
+        {!user && <GuestBanner />}
 
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><span className="spinner" /></div>

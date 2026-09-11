@@ -104,6 +104,10 @@ export default function Landing() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Link className="btn btn-primary" to="/signup">Create an account</Link>
           <Link className="btn btn-ghost" to="/login">I already have one</Link>
+          {/* The front door for someone who has no account and is not going to
+              make one — the league is worth seeing on its own. */}
+          <Link className="btn btn-ghost" to="/leaderboard"
+            style={{ color: 'var(--accent)' }}>Look around without an account →</Link>
         </div>
 
         {/* One legend, one grammar, mono numerals so the figures line up. */}

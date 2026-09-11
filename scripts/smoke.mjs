@@ -223,6 +223,63 @@ for (const [what, ok] of degradeChecks) {
   console.log(`  ${ok ? 'OK  ' : 'FAIL'} /leaderboard ${what}`)
 }
 
+// ── the guest view ───────────────────────────────────────────────────────────
+//
+// No session at all, which is the whole point: a stranger with the link. Two
+// things are being checked and the second matters more than the first — that
+// the pages render, and that they query the public_* views rather than the
+// real ones. A guest reaching `standings` would be reading everybody's legal
+// names.
+const gctx = await b.newContext()
+const asked = []
+await gctx.route('**/placeholder.supabase.co/**', route => {
+  const path = new URL(route.request().url()).pathname.replace('/rest/v1/', '')
+  asked.push(path)
+  if (path === 'public_leagues') return route.fulfill({ json: STUBS['leagues'] })
+  if (path === 'public_standings') {
+    // Deliberately WITHOUT full_name or player_id, as the real view is.
+    return route.fulfill({ json: [{ username: 'flea', club: 'Arsenal FC', club_crest: null,
+      points: 34, exact_scores: 4, correct_outcomes: 11, joker_points: 6,
+      wildcard_saves: 1, picks_made: 10, rank: 1, ordering: 1 }] })
+  }
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+
+const gp = await gctx.newPage()
+const gerrors = []
+gp.on('pageerror', e => gerrors.push(e.message))
+await gp.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
+await gp.waitForFunction(
+  () => /guest/i.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+).catch(() => {})
+const guestText = (await gp.textContent('body') ?? '')
+
+await gp.goto('http://localhost:4190/table', { waitUntil: 'networkidle' })
+await gp.waitForTimeout(600)
+const tableText = (await gp.textContent('body') ?? '')
+
+// And the gate everywhere else must be untouched.
+await gp.goto('http://localhost:4190/dashboard', { waitUntil: 'networkidle' })
+await gp.waitForTimeout(600)
+const dashUrl = gp.url()
+
+const guestChecks = [
+  ['leaderboard opens signed out',  /Baawa Premier League|guest/i.test(guestText)],
+  ['and says it is a guest view',   /viewing/i.test(guestText) && /guest/i.test(guestText)],
+  ['reads public_standings',        asked.includes('public_standings')],
+  ['never touches real standings', !asked.includes('standings')],
+  ['reads public_leagues',          asked.includes('public_leagues')],
+  ['never touches real leagues',   !asked.includes('leagues')],
+  ['table opens signed out',        tableText.length > 200],
+  ['dashboard still redirects',     /\/login/.test(dashUrl)],
+  ['no uncaught errors',            gerrors.length === 0],
+]
+for (const [what, okv] of guestChecks) {
+  if (!okv) bad++
+  console.log(`  ${okv ? 'OK  ' : 'FAIL'} guest: ${what}${okv ? '' : '  ' + (gerrors[0] ?? '')}`)
+}
+
 await b.close()
 console.log(bad === 0 ? '\n  every route renders, zero uncaught errors' : `\n  ${bad} check(s) failed`)
 if (bad > 0) process.exitCode = 1

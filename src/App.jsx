@@ -33,7 +33,9 @@ export default function App() {
           <Route path="/payment"     element={<ProtectedRoute><Payment /></ProtectedRoute>} />
           <Route path="/dashboard"   element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           {/* Open to any signed-in player, paid or not — see the table, read the rules. */}
-          <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
+          {/* Public: the league is shown to people without accounts. The guest
+              views behind these two carry no names, no payment state and no chat. */}
+          <Route path="/leaderboard" element={<Leaderboard />} />
 
           {/* Behind the payment gate. */}
           <Route path="/predictions" element={<PaidRoute><Predictions /></PaidRoute>} />
@@ -41,7 +43,7 @@ export default function App() {
           <Route path="/fixtures"    element={<PaidRoute><Matches /></PaidRoute>} />
           {/* The real league table. ProtectedRoute, not PaidRoute: it is public
               information and there is no reason to hold it behind the pot. */}
-          <Route path="/table"       element={<ProtectedRoute><LeagueTable /></ProtectedRoute>} />
+          <Route path="/table"       element={<LeagueTable />} />
           <Route path="/sidelines"   element={<PaidRoute><Sidelines /></PaidRoute>} />
           <Route path="/player/:playerId" element={<PaidRoute><PlayerProfile /></PaidRoute>} />
           <Route path="/history/:leagueId/:username" element={<PaidRoute><PointsHistory /></PaidRoute>} />

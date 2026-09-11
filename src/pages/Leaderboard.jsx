@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
 import UpsetCard from '../components/UpsetCard'
+import GuestBanner from '../components/GuestBanner'
 import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets } from '../services/predictions'
 
 /**
@@ -127,9 +128,15 @@ export default function Leaderboard() {
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <Link className="nav-btn" to="/rules">📖 Rules</Link>
-            <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>
+            {/* A guest has no dashboard to go back to; sending them to one
+                would bounce them to the login screen and look like a bug. */}
+            {user
+              ? <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>
+              : <Link className="nav-btn" to="/login">Sign in</Link>}
           </div>
         </div>
+
+        {!user && <GuestBanner />}
 
         {rows.length > 0 && (
           <div style={{
