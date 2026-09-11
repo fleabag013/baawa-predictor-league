@@ -274,6 +274,9 @@ const guestChecks = [
   ['table opens signed out',        tableText.length > 200],
   ['dashboard still redirects',     /\/login/.test(dashUrl)],
   ['no uncaught errors',            gerrors.length === 0],
+  // undefined === undefined is true, so a guest row with no player_id matched
+  // a guest with no user id and every single row was labelled "you".
+  ['nobody is labelled "you"',     !/\byou\b/.test(guestText)],
 ]
 for (const [what, okv] of guestChecks) {
   if (!okv) bad++

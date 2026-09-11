@@ -210,7 +210,12 @@ export default function Leaderboard() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {rows.map(r => {
-                const isMe  = r.player_id === user?.id
+                // `user?.id` and a guest row's `player_id` are BOTH undefined,
+                // and undefined === undefined is true — so signed out, every
+                // single row was highlighted and labelled "you". The guest view
+                // deliberately omits player_id, so the identity check has to
+                // start by asking whether there is an identity at all.
+                const isMe  = !!user?.id && r.player_id === user.id
                 const isTop = r.rank <= 3
                 const medal = { 1: '🥇', 2: '🥈', 3: '🥉' }[r.rank]
                 return (
