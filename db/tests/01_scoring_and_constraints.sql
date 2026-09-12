@@ -118,6 +118,12 @@ begin
   -- 3c. chip claiming gameweek 1 but pointing at a gameweek 3 match
   caught := false;
   begin
+    -- A prediction first, so it is the composite FK that refuses this and not
+    -- 0032's chip_requires_prediction trigger. Triggers fire before
+    -- constraints, so without this the test would pass on the wrong error.
+    insert into predictions (match_id, player_id, home_score, away_score)
+    values (m_gw3,'33333333-3333-3333-3333-333333333333',0,0)
+    on conflict (match_id, player_id) do nothing;
     insert into chips (league_id, player_id, gameweek, kind, match_id)
     values (1,'33333333-3333-3333-3333-333333333333',1,'joker',m_gw3);
   exception when foreign_key_violation then caught := true; end;

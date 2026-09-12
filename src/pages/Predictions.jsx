@@ -127,8 +127,7 @@ export default function Predictions() {
     const draft = localRef.current[matchId]
     if (!draft) return
     const h = draft.home_score, a = draft.away_score
-    const valid = v => v !== '' && v !== null && Number.isInteger(Number(v)) && Number(v) >= 0
-    if (!valid(h) || !valid(a)) { setStatus(s => ({ ...s, [matchId]: null })); return }
+    if (!validScore(h) || !validScore(a)) { setStatus(s => ({ ...s, [matchId]: null })); return }
 
     setStatus(s => ({ ...s, [matchId]: 'saving' }))
     try {
@@ -140,6 +139,12 @@ export default function Predictions() {
       setNotice(err.message)
     }
   }
+
+  // One definition, used by flush() to decide whether to save and by
+  // handleChip() to decide whether a chip may be placed. They were separate,
+  // and they disagreed: handleChip looked at home_score alone.
+  const validScore = v =>
+    v !== '' && v !== null && Number.isInteger(Number(v)) && Number(v) >= 0
 
   // ── chips ──────────────────────────────────────────────────────────────────
   async function handleChip(kind, match) {
@@ -155,9 +160,22 @@ export default function Predictions() {
       setNotice(`Your ${kind === 'joker' ? 'wildcard' : 'joker'} is already on this match. They cannot share one.`)
       return
     }
-    const pick = predictions[match.id]
-    if (!pick || pick.home_score === '' || pick.home_score == null) {
-      setNotice('Enter your score prediction for this match first, then place your chip.')
+    // Saving scores is debounced, so `predictions` holds what has been TYPED,
+    // not what has been SAVED. The old guard read that optimistic state and
+    // only looked at home_score — so typing a single digit in the home box and
+    // tapping the joker placed the chip while flush() quietly declined to save
+    // an incomplete prediction. A chip with no prediction under it scores
+    // nothing and is still spent for the gameweek.
+    //
+    // Flush first, so a complete score that is merely still in the debounce
+    // window gets saved rather than blocking the chip; then require both sides.
+    // The database refuses it too — this is the half that can explain itself.
+    clearTimeout(timersRef.current[match.id])
+    await flush(match.id)
+
+    const pick = localRef.current[match.id] ?? predictions[match.id]
+    if (!pick || !validScore(pick.home_score) || !validScore(pick.away_score)) {
+      setNotice('Enter both scores for this match, then place your chip.')
       return
     }
 

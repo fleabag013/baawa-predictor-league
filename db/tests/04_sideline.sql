@@ -30,6 +30,9 @@ begin
   select m_locked, id, 2, 1 from players where username='nour';
   insert into predictions (match_id, player_id, home_score, away_score)
   select m_locked, id, 0, 0 from players where username='omar';
+  insert into predictions (match_id, player_id, home_score, away_score)
+  select m_locked, id, 1, 1 from players where username='nour'
+  on conflict (match_id, player_id) do nothing;
   insert into chips (league_id, player_id, gameweek, kind, match_id)
   select 1, id, 20, 'joker', m_locked from players where username='nour';
   insert into predictions (match_id, player_id, home_score, away_score)

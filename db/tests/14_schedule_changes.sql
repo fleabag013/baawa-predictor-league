@@ -15,6 +15,10 @@ begin
   values (1,'sc_move',4,'Fulham','Palace', now() + interval '9 days','scheduled');
   select id into m from matches where external_id='sc_move';
 
+  -- 0032: a chip needs a prediction under it, so the fixture has to include one.
+  insert into predictions (match_id, player_id, home_score, away_score)
+  values (m,'11111111-1111-1111-1111-111111111111',1,1)
+  on conflict (match_id, player_id) do nothing;
   insert into chips (league_id, player_id, gameweek, kind, match_id)
   values (1,'11111111-1111-1111-1111-111111111111',4,'joker',m);
 
@@ -55,6 +59,9 @@ begin
   values (1,'sc_a',4,'Leeds','Burnley', now() + interval '8 days','scheduled'),
          (1,'sc_b',4,'Wolves','Brighton', now() + interval '8 days','scheduled');
   select id into m from matches where external_id='sc_a';
+  insert into predictions (match_id, player_id, home_score, away_score)
+  values (m,'22222222-2222-2222-2222-222222222222',1,1)
+  on conflict (match_id, player_id) do nothing;
   insert into chips (league_id, player_id, gameweek, kind, match_id)
   values (1,'22222222-2222-2222-2222-222222222222',4,'wildcard',m);
 

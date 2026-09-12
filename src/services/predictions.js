@@ -70,6 +70,10 @@ function otherViolations(error, fallback) {
     return new Error('Your joker and wildcard cannot be on the same match.')
   }
   if (code === '23505') return new Error('That has already been placed.')
+  // 0032's chip_requires_prediction trigger raises with errcode
+  // check_violation and a message already written for a player to read, so it
+  // is passed through rather than replaced by a fallback.
+  if (code === '23514' && /score prediction/i.test(msg)) return new Error(msg)
   // Composite FK: the chip does not belong to that gameweek.
   if (code === '23503') return new Error('That match is not in this gameweek.')
   return new Error(fallback ?? msg ?? 'Something went wrong.')
