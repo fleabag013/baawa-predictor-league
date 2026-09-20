@@ -138,13 +138,31 @@ export default function Dashboard() {
               body="The first league opens once fixtures are synced." />
           </Panel>
         ) : !joined ? (
-          <Panel>
-            <Empty glyph="🎟" title={`Join ${league.name}`}
-              body={`Entry ₹${league.entry_fee}. Entries close when the first match kicks off.`} />
-            <button className="btn btn-primary" onClick={handleJoin} style={{ marginTop: 14 }}>
-              Join this league
-            </button>
-          </Panel>
+          <>
+            <Panel>
+              <Empty glyph="🎟" title={`Join ${league.name}`}
+                body={`Entry ₹${league.entry_fee}. Entries close when the first match kicks off.`} />
+              <button className="btn btn-primary" onClick={handleJoin} style={{ marginTop: 14 }}>
+                Join this league
+              </button>
+            </Panel>
+
+            {/* This branch used to be the join card and nothing else — no
+                navigation at all. The moment a season ended and the next one
+                appeared, every player in the league had a dashboard that was a
+                dead end: they had not joined the new one, so they could not
+                reach the leaderboard, the table or the rules, and the season
+                they had just finished was unreachable from the app entirely.
+                A screen asking for a decision still has to let you leave it. */}
+            <div className="nav-grid" style={{ marginTop: 12 }}>
+              <NavTile art="/tiles/medals.webp" to="/leaderboard" glyph="📊" title="Leaderboard"
+                sub="Last season's final table & payouts" />
+              <NavTile art="/tiles/trophy.webp" to="/table" glyph="🏆" title="PL Table"
+                sub="The real one, your club marked" />
+              <NavTile art="/tiles/whistle.webp" to="/rules" glyph="📖" title="Rules" wide
+                sub="Scoring, chips, tiebreaks & prizes" />
+            </div>
+          </>
         ) : (!hasPaid && !isAdmin) ? (
           <>
             <Panel>

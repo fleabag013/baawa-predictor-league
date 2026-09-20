@@ -387,6 +387,44 @@ for (const [what, okv] of guestOverChecks) {
   console.log(`  ${okv ? 'OK  ' : 'FAIL'} season over: ${what}`)
 }
 
+// ── the dashboard between seasons ────────────────────────────────────────────
+//
+// A player who has not joined the new league saw the join card and nothing
+// else — no tiles, no leaderboard, no way back to the season they had just
+// played. A screen that asks for a decision still has to let you leave it.
+const jctx = await b.newContext()
+await jctx.addInitScript(([k, v]) => {
+  try { window.localStorage.setItem(k, v) } catch { /* private mode */ }
+}, ['sb-placeholder-auth-token', JSON.stringify(session)])
+await jctx.route('**/placeholder.supabase.co/**', route => {
+  const path = new URL(route.request().url()).pathname.replace('/rest/v1/', '')
+  if (path === 'leagues') return route.fulfill({ json: [NEXT] })
+  // Joined nothing: the new season is open and this player is not in it.
+  if (path === 'league_entries') return route.fulfill({ json: [] })
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+const jp = await jctx.newPage()
+await jp.goto('http://localhost:4190/dashboard', { waitUntil: 'networkidle' })
+await jp.waitForFunction(
+  () => /Join this league/i.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+).catch(() => {})
+await jp.waitForTimeout(400)
+const joinText = (await jp.textContent('body') ?? '')
+const joinHrefs = await jp.$$eval('a[href]', as => as.map(a => a.getAttribute('href')))
+
+const joinChecks = [
+  ['the join card is there',        /Join this league/i.test(joinText)],
+  ['and so is the leaderboard',     joinHrefs.includes('/leaderboard')],
+  ['and the table',                 joinHrefs.includes('/table')],
+  ['and the rules',                 joinHrefs.includes('/rules')],
+  ['it points at last season',      /Last season/i.test(joinText)],
+]
+for (const [what, okv] of joinChecks) {
+  if (!okv) bad++
+  console.log(`  ${okv ? 'OK  ' : 'FAIL'} between seasons: ${what}`)
+}
+
 await b.close()
 console.log(bad === 0 ? '\n  every route renders, zero uncaught errors' : `\n  ${bad} check(s) failed`)
 if (bad > 0) process.exitCode = 1
