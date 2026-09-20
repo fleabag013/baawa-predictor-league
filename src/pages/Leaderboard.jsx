@@ -5,7 +5,7 @@ import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
 import UpsetCard from '../components/UpsetCard'
 import GuestBanner from '../components/GuestBanner'
-import { getCurrentLeague, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets } from '../services/predictions'
+import { getLeagues, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets, getPayouts } from '../services/predictions'
 
 /**
  * Per-league standings.
@@ -52,6 +52,8 @@ export default function Leaderboard() {
   const [fetchedAt, setFetchedAt] = useState(null)
   const [split, setSplit] = useState(null)
   const [upset, setUpset] = useState(null)
+  const [leagues, setLeagues] = useState([])
+  const [payouts, setPayouts] = useState(null)
   const [, setTick] = useState(0)   // re-render so "X mins ago" stays honest
 
   // Standings are recomputed server-side by the sync, not here — so this only
@@ -62,32 +64,85 @@ export default function Leaderboard() {
     return () => clearInterval(id)
   }, [])
 
+  // ── which league are we looking at? ────────────────────────────────────────
+  //
+  // This used to be getCurrentLeague() and nothing else, which meant the moment
+  // a season finished and the next one became active, the season everyone had
+  // just played became unreachable — the table switched to an empty one
+  // overnight and nobody could see who won. The standings were never lost;
+  // there was simply no screen that would show them.
   useEffect(() => {
     let active = true
     ;(async () => {
       try {
-        const lg = await getCurrentLeague()
-        if (!lg || !active) return
+        const all = await getLeagues()
+        if (!active) return
+        // Only leagues with something to show. An 'upcoming' league has no
+        // table yet and would be an empty tab.
+        const shown = all
+          .filter(l => l.status === 'active' || l.status === 'complete')
+          .sort((a, b) => b.sequence - a.sequence)
+        setLeagues(shown)
+
+        const current = shown.find(l => l.status === 'active') ?? shown[0] ?? null
+        if (!current) { setLoading(false); return }
+
+        // The morning after a final, the new league is active and empty. An
+        // empty table is the wrong thing to greet anyone with — and it is what
+        // a guest following a shared link would see too — so fall back to the
+        // most recent completed season. The picker still lets them switch.
+        const rows0 = await getStandings(current.id)
+        if (!active) return
+        const done = shown.find(l => l.status === 'complete')
+        setLeague(rows0.length === 0 && done ? done : current)
+      } catch (err) {
+        console.warn('[leaderboard] could not list leagues:', err.message)
+        setLoading(false)
+      }
+    })()
+    return () => { active = false }
+  }, [])
+
+  // ── and its data ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!league) return
+    let active = true
+    setLoading(true)
+    ;(async () => {
+      try {
         const [standings, entries, prizeSplit, potRow] = await Promise.all([
-          getStandings(lg.id),
+          getStandings(league.id),
           getMyEntries(),
           getPrizeSplit(),
-          getLeaguePot(lg.id),
+          getLeaguePot(league.id),
         ])
         if (!active) return
-        setLeague(lg)
         setRows(standings)
         setPool(potRow)
         setSplit(prizeSplit)
         setFetchedAt(Date.now())
         void entries
 
+        // The money, for a season that is over. Members only — execute on
+        // league_payouts is revoked from anon, so this would fail for a guest
+        // and there is no reason to ask.
+        setPayouts(null)
+        if (league.status === 'complete' && user) {
+          try {
+            const rows2 = await getPayouts(league.id)
+            if (active) setPayouts(rows2)
+          } catch (err) {
+            console.warn('[leaderboard] payouts unavailable:', err.message)
+          }
+        }
+
         // Separate from the Promise.all on purpose. The upset is a garnish;
         // the standings are the page. If gameweek_upsets is missing or errors
         // the leaderboard must still render, so this failure is swallowed
         // rather than allowed to reject alongside the load that matters.
+        setUpset(null)
         try {
-          const ups = await getUpsets(lg.id)
+          const ups = await getUpsets(league.id)
           if (active && ups.length > 0) setUpset(ups[0])
         } catch (err) {
           console.warn('[leaderboard] upsets unavailable:', err.message)
@@ -99,7 +154,7 @@ export default function Leaderboard() {
       }
     })()
     return () => { active = false }
-  }, [])
+  }, [league, user])
 
   // Asked for, not recomputed. rows.length counts everyone who joined; the
   // money only ever came from the ones who paid.
@@ -137,6 +192,32 @@ export default function Leaderboard() {
         </div>
 
         {!user && <GuestBanner />}
+
+        {/* One tab per season worth looking at. Hidden when there is only one,
+            because a picker with a single option is furniture. */}
+        {leagues.length > 1 && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+            {leagues.map(l => {
+              const on = l.id === league?.id
+              return (
+                <button key={l.id} onClick={() => setLeague(l)}
+                  style={{
+                    background: on ? 'var(--clay-bg)' : 'var(--card)',
+                    border: `1px solid ${on ? 'rgba(56,189,248,0.35)' : 'var(--border)'}`,
+                    color: on ? 'var(--accent)' : 'var(--text-muted)',
+                    borderRadius: 999, padding: '6px 13px', fontSize: 12.5,
+                    cursor: 'pointer', fontFamily: 'inherit',
+                  }}>
+                  {l.name}
+                  {l.status === 'complete' && (
+                    <span style={{ fontSize: 9.5, marginLeft: 6, letterSpacing: '.06em',
+                                   textTransform: 'uppercase', opacity: 0.75 }}>final</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {rows.length > 0 && (
           <div style={{
@@ -181,6 +262,51 @@ export default function Leaderboard() {
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'center', marginTop: 8 }}>
               {split ? `Admin ${split.admin_pc}% · ` : ''}all percentages are of the total pot · tied places split the pooled prizes
+            </div>
+          </div>
+        )}
+
+        {/* What each player is actually owed. Shown only when the season is
+            over and only to members — the standings are public, the money is
+            between the people who paid into it.
+
+            Read from league_payouts(), the same function the admin pays from,
+            so the number on screen cannot drift from the number in the bank.
+            That is the whole point of putting it here: transparency is worth
+            nothing if it is a second, hand-typed copy. */}
+        {payouts && payouts.length > 0 && (
+          <div style={{
+            background: 'var(--card)', border: '1px solid var(--border)',
+            borderRadius: 14, padding: '16px 18px', marginBottom: 16,
+          }}>
+            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em',
+                          color: 'var(--gold)', marginBottom: 12 }}>
+              Final payouts · {league?.name}
+            </div>
+            {payouts.filter(p => p.payout > 0).map((p, i) => (
+              <div key={p.player_id ?? `x${i}`} style={{
+                display: 'flex', alignItems: 'baseline', gap: 10,
+                padding: '7px 0',
+                borderTop: i === 0 ? 'none' : '1px solid var(--border)',
+              }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12,
+                               color: 'var(--text-muted)', width: 24 }}>
+                  {p.rank ?? '·'}
+                </span>
+                <span style={{ flex: 1, fontSize: 13.5, minWidth: 0, overflow: 'hidden',
+                               textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {p.username}
+                </span>
+                {p.points != null && (
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.points} pts</span>
+                )}
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 15, color: 'var(--gold)' }}>
+                  ₹{p.payout.toLocaleString('en-IN')}
+                </span>
+              </div>
+            ))}
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 10 }}>
+              Tied places pool their prizes and split them equally · paid entries only
             </div>
           </div>
         )}

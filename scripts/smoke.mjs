@@ -283,6 +283,110 @@ for (const [what, okv] of guestChecks) {
   console.log(`  ${okv ? 'OK  ' : 'FAIL'} guest: ${what}${okv ? '' : '  ' + (gerrors[0] ?? '')}`)
 }
 
+// ── a season that has ended ──────────────────────────────────────────────────
+//
+// The failure this covers: when a league completes, the next one becomes
+// active and the leaderboard followed it — so the morning after a final,
+// everyone opened the app to an empty table and the season they had just
+// played was unreachable. The standings were never lost; nothing would show
+// them.
+const DONE = { id: 1, slug: 'bpl-1', name: 'Early Doors', sequence: 1, first_gw: 1,
+               last_gw: 5, status: 'complete', starts_at: '2026-08-21',
+               ends_at: '2026-09-20', entry_fee: 500 }
+const NEXT = { id: 2, slug: 'bpl-2', name: 'Finding Feet', sequence: 2, first_gw: 6,
+               last_gw: 10, status: 'active', starts_at: '2026-09-25',
+               ends_at: '2026-10-25', entry_fee: 500 }
+
+const rctx = await b.newContext()
+await rctx.addInitScript(([k, v]) => {
+  try { window.localStorage.setItem(k, v) } catch { /* private mode */ }
+}, ['sb-placeholder-auth-token', JSON.stringify(session)])
+
+const rAsked = []
+await rctx.route('**/placeholder.supabase.co/**', route => {
+  const url  = new URL(route.request().url())
+  const path = url.pathname.replace('/rest/v1/', '')
+  rAsked.push(path)
+  if (path === 'leagues') return route.fulfill({ json: [DONE, NEXT] })
+  // The new league is empty; the finished one has a table.
+  if (path === 'standings') {
+    const forNew = url.search.includes('league_id=eq.2')
+    return route.fulfill({ json: forNew ? [] : STUBS['standings'] })
+  }
+  if (path === 'rpc/league_payouts') {
+    return route.fulfill({ json: [
+      { player_id: 'p1', username: 'AD21',   rank: 1, points: 92, share_pc: 50, payout: 6750 },
+      { player_id: 'p2', username: 'sekhri', rank: 2, points: 81, share_pc: 25, payout: 3375 },
+      { player_id: null, username: '(admin + rounding)', rank: null, points: null,
+        share_pc: null, payout: 1350 },
+    ] })
+  }
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+
+const rp = await rctx.newPage()
+const rerrors = []
+rp.on('pageerror', e => rerrors.push(e.message))
+await rp.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
+await rp.waitForFunction(
+  () => /Early Doors/.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+).catch(() => {})
+await rp.waitForTimeout(500)
+const overText = (await rp.textContent('body') ?? '')
+
+const overChecks = [
+  // The bug, stated as a test: do not land on the empty new season.
+  ['falls back to the finished season', /Early Doors/.test(overText)],
+  ['and shows its table',               /AD21/.test(overText)],
+  ['offers both seasons',               /Finding Feet/.test(overText)],
+  ['marks the finished one final',      /final/i.test(overText)],
+  ['shows the payouts',                 /Final payouts/i.test(overText) && /6,750/.test(overText)],
+  ['names who was paid what',           /sekhri/.test(overText) && /3,375/.test(overText)],
+  ['no uncaught errors',                rerrors.length === 0],
+]
+for (const [what, okv] of overChecks) {
+  if (!okv) bad++
+  console.log(`  ${okv ? 'OK  ' : 'FAIL'} season over: ${what}${okv ? '' : '  ' + (rerrors[0] ?? '')}`)
+}
+
+// A guest must see the finished table but NOT the money — execute on
+// league_payouts is revoked from anon, so asking would fail anyway; the page
+// must not ask.
+const gctx2 = await b.newContext()
+const gAsked = []
+await gctx2.route('**/placeholder.supabase.co/**', route => {
+  const url  = new URL(route.request().url())
+  const path = url.pathname.replace('/rest/v1/', '')
+  gAsked.push(path)
+  if (path === 'public_leagues') return route.fulfill({ json: [DONE, NEXT] })
+  if (path === 'public_standings') {
+    const forNew = url.search.includes('league_id=eq.2')
+    return route.fulfill({ json: forNew ? [] : [{ username: 'AD21', club: 'Man City',
+      club_crest: null, points: 92, exact_scores: 9, correct_outcomes: 24,
+      joker_points: 18, wildcard_saves: 2, picks_made: 50, rank: 1, ordering: 1 }] })
+  }
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+const gp2 = await gctx2.newPage()
+await gp2.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
+await gp2.waitForFunction(
+  () => /Early Doors/.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+).catch(() => {})
+await gp2.waitForTimeout(500)
+const gOver = (await gp2.textContent('body') ?? '')
+
+const guestOverChecks = [
+  ['guest sees the finished season',  /Early Doors/.test(gOver) && /AD21/.test(gOver)],
+  ['guest never asks for payouts',   !gAsked.some(p => p.includes('league_payouts'))],
+  ['and is shown no payouts',        !/Final payouts/i.test(gOver)],
+]
+for (const [what, okv] of guestOverChecks) {
+  if (!okv) bad++
+  console.log(`  ${okv ? 'OK  ' : 'FAIL'} season over: ${what}`)
+}
+
 await b.close()
 console.log(bad === 0 ? '\n  every route renders, zero uncaught errors' : `\n  ${bad} check(s) failed`)
 if (bad > 0) process.exitCode = 1

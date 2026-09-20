@@ -457,6 +457,23 @@ export async function getClubSnapshot(club) {
  * player. Same class of mistake as restating the prize percentages: a number
  * the database owns, recomputed in the client.
  */
+/**
+ * The final money for a completed league.
+ *
+ * Straight from league_payouts(), which is the same function that decides what
+ * is actually owed — so what a player reads on the leaderboard cannot drift
+ * from what the admin pays out. Tied ranks pool their prize positions and split
+ * equally; the leftover rupees appear on an '(admin + rounding)' row.
+ *
+ * Execute is revoked from anon, so a signed-out visitor never sees this. That
+ * is deliberate: the standings are public, the money is between the players.
+ */
+export async function getPayouts(leagueId) {
+  const { data, error } = await supabase.rpc('league_payouts', { p_league_id: leagueId })
+  if (error) throw friendly(error, 'Could not load the payouts.')
+  return data ?? []
+}
+
 export async function getLeaguePot(leagueId) {
   const { data, error } = await supabase.rpc('league_pot', { p_league_id: leagueId })
   if (error) throw friendly(error, 'Could not work out the prize pool.')
