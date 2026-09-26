@@ -330,7 +330,7 @@ const rerrors = []
 rp.on('pageerror', e => rerrors.push(e.message))
 await rp.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
 await rp.waitForFunction(
-  () => /Early Doors/.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+  () => /Early Doors/.test(document.body.textContent ?? ''), null, { timeout: 15000 },
 ).catch(() => {})
 await rp.waitForTimeout(500)
 const overText = (await rp.textContent('body') ?? '')
@@ -341,6 +341,11 @@ const overChecks = [
   ['and shows its table',               /AD21/.test(overText)],
   ['offers both seasons',               /Finding Feet/.test(overText)],
   ['marks the finished one final',      /final/i.test(overText)],
+  // The picker is a <select> now, not a row of pills. A select stays one
+  // control at six seasons; the pills wrapped and shoved the pot card down.
+  ['the picker is a dropdown',          (await rp.locator('select').count()) === 1],
+  ['with one option per season',        (await rp.locator('select option').count()) === 2],
+  ['opened on the finished season',     (await rp.locator('select').inputValue()) === '1'],
   ['shows the payouts',                 /Final payouts/i.test(overText) && /6,750/.test(overText)],
   ['names who was paid what',           /sekhri/.test(overText) && /3,375/.test(overText)],
   ['no uncaught errors',                rerrors.length === 0],
@@ -372,7 +377,7 @@ await gctx2.route('**/placeholder.supabase.co/**', route => {
 const gp2 = await gctx2.newPage()
 await gp2.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
 await gp2.waitForFunction(
-  () => /Early Doors/.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+  () => /Early Doors/.test(document.body.textContent ?? ''), null, { timeout: 15000 },
 ).catch(() => {})
 await gp2.waitForTimeout(500)
 const gOver = (await gp2.textContent('body') ?? '')

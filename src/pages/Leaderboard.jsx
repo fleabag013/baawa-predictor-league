@@ -184,9 +184,14 @@ export default function Leaderboard() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
           <div>
             <BaawaHeader page="leaderboard" />
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-              {league?.name ?? '—'}
-            </div>
+            {/* With one season there is no picker, so the name has to live
+                here. With several the picker below already says it, and
+                printing it twice reads like a stutter. */}
+            {leagues.length <= 1 && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                {league?.name ?? '—'}
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <Link className="nav-btn" to="/rules">📖 Rules</Link>
@@ -200,29 +205,35 @@ export default function Leaderboard() {
 
         {!user && <GuestBanner />}
 
-        {/* One tab per season worth looking at. Hidden when there is only one,
-            because a picker with a single option is furniture. */}
+        {/* Seasons. This was a row of pills, which was fine at two and will
+            not be fine at six — they wrapped onto a second line and pushed the
+            pot card down the page. A select stays one control however many
+            seasons the group plays. */}
         {leagues.length > 1 && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-            {leagues.map(l => {
-              const on = l.id === league?.id
-              return (
-                <button key={l.id} onClick={() => setLeague(l)}
-                  style={{
-                    background: on ? 'var(--clay-bg)' : 'var(--card)',
-                    border: `1px solid ${on ? 'rgba(56,189,248,0.35)' : 'var(--border)'}`,
-                    color: on ? 'var(--accent)' : 'var(--text-muted)',
-                    borderRadius: 999, padding: '6px 13px', fontSize: 12.5,
-                    cursor: 'pointer', fontFamily: 'inherit',
-                  }}>
-                  {l.name}
-                  {l.status === 'complete' && (
-                    <span style={{ fontSize: 9.5, marginLeft: 6, letterSpacing: '.06em',
-                                   textTransform: 'uppercase', opacity: 0.75 }}>final</span>
-                  )}
-                </button>
-              )
-            })}
+          <div style={{ marginBottom: 16 }}>
+            <select
+              className="input"
+              value={league?.id ?? ''}
+              onChange={e => {
+                const next = leagues.find(l => String(l.id) === e.target.value)
+                if (next) setLeague(next)
+              }}
+              style={{ width: '100%', fontSize: 13.5 }}
+            >
+              {leagues.map(l => (
+                <option key={l.id} value={l.id}>
+                  {l.name}{l.status === 'complete' ? ' · final' : ''}
+                </option>
+              ))}
+            </select>
+            {/* Say it on the screen where the absence is noticed. A player who
+                has not paid is not on this table, and without a line here that
+                looks like the app losing them. */}
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 6, textAlign: 'center' }}>
+              {league?.status === 'complete'
+                ? 'Final table · every entry'
+                : 'Paid entries only — the table matches the payout'}
+            </div>
           </div>
         )}
 
@@ -323,9 +334,16 @@ export default function Leaderboard() {
         {rows.length === 0 ? (
           <div style={{ background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)', padding: '48px 24px', textAlign: 'center' }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>📭</div>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>No players yet</div>
+            {/* Two different empty tables that used to read the same. "No
+                players yet" in front of a league fifteen people have joined is
+                simply untrue, and it hides the actual reason. */}
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>
+              {entered > 0 ? 'Nobody has paid in yet' : 'No players yet'}
+            </div>
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-              The leaderboard will appear once players join and scores are calculated.
+              {entered > 0
+                ? `${entered} ${entered === 1 ? 'player has' : 'players have'} joined. The table lists paid entries, so it fills up as the money comes in.`
+                : 'The leaderboard will appear once players join and scores are calculated.'}
             </div>
           </div>
         ) : (
@@ -352,10 +370,11 @@ export default function Leaderboard() {
                 const isTop = r.rank <= 3
                 const medal = { 1: '🥇', 2: '🥈', 3: '🥉' }[r.rank]
                 return (
-                  <div key={r.player_id} className="lb-grid"
-                    onClick={() => nav(`/player/${r.player_id}`)}
+                  <div key={r.player_id ?? r.username} className="lb-grid"
+                    onClick={() => { if (r.player_id) nav(`/player/${r.player_id}`) }}
                     style={{
-                      alignItems: 'center', padding: '13px 14px', borderRadius: 12, cursor: 'pointer',
+                      alignItems: 'center', padding: '13px 14px', borderRadius: 12,
+                      cursor: r.player_id ? 'pointer' : 'default',
                       background: isMe ? 'var(--clay-bg)' : isTop ? 'rgba(56,189,248,0.04)' : 'var(--card)',
                       border: isMe ? '1px solid rgba(56,189,248,0.35)'
                             : r.rank === 1 ? '1px solid rgba(251,146,60,0.30)' : '1px solid transparent',
