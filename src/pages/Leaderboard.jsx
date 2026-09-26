@@ -5,7 +5,7 @@ import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
 import UpsetCard from '../components/UpsetCard'
 import GuestBanner from '../components/GuestBanner'
-import { getLeagues, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets, getPayouts } from '../services/predictions'
+import { getLeagues, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets, getPayouts, pickCurrentLeague } from '../services/predictions'
 
 /**
  * Per-league standings.
@@ -77,20 +77,27 @@ export default function Leaderboard() {
       try {
         const all = await getLeagues()
         if (!active) return
-        // Only leagues with something to show. An 'upcoming' league has no
-        // table yet and would be an empty tab.
+        // Every season anyone can look at. The previous filter kept only
+        // 'active' and 'complete', which dropped a league that had merely
+        // opened — so with Early Doors finished and Finding Feet still 'open',
+        // the new season was not even in the picker and the page silently
+        // showed last season instead.
         const shown = all
-          .filter(l => l.status === 'active' || l.status === 'complete')
+          .filter(l => l.status !== 'draft')
           .sort((a, b) => b.sequence - a.sequence)
         setLeagues(shown)
 
-        const current = shown.find(l => l.status === 'active') ?? shown[0] ?? null
+        // The same rule the dashboard and the admin panel use.
+        const current = pickCurrentLeague(all)
         if (!current) { setLoading(false); return }
 
         // The morning after a final, the new league is active and empty. An
         // empty table is the wrong thing to greet anyone with — and it is what
         // a guest following a shared link would see too — so fall back to the
         // most recent completed season. The picker still lets them switch.
+        // Only fall back to last season when the current one has nobody in it
+        // at all — the morning after a final, before anyone has joined. Once a
+        // single player has entered, the new league is the right thing to show.
         const rows0 = await getStandings(current.id)
         if (!active) return
         const done = shown.find(l => l.status === 'complete')

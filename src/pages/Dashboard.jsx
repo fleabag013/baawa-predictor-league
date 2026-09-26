@@ -8,7 +8,7 @@ import ClubStrip from '../components/ClubStrip'
 import ClubBackdrop from '../components/ClubBackdrop'
 import {
   getCurrentLeague, getLeagueMatches, getMyPredictions, getMyChips,
-  getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs,
+  getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs, getLeaguePot,
 } from '../services/predictions'
 import { withTimeout } from '../utils/promise'
 
@@ -52,8 +52,8 @@ export default function Dashboard() {
         // renders whatever the cache had.
         const lg = await withTimeout(getCurrentLeague(), LOAD_TIMEOUT_MS)
         if (!lg || !active) { setLoading(false); return }
-        const [matches, entries, standings] = await withTimeout(Promise.all([
-          getLeagueMatches(lg.id), getMyEntries(), getStandings(lg.id),
+        const [matches, entries, standings, potRow] = await withTimeout(Promise.all([
+          getLeagueMatches(lg.id), getMyEntries(), getStandings(lg.id), getLeaguePot(lg.id),
         ]), LOAD_TIMEOUT_MS)
         const [preds, chips] = await withTimeout(Promise.all([
           getMyPredictions(matches.map(m => m.id), user.id),
@@ -74,7 +74,11 @@ export default function Dashboard() {
         const nextStats = {
           points:    me?.points ?? 0,
           rank:      me?.rank ?? null,
-          players:   standings.length,
+          // Paid entries, not everyone who joined. standings ranks all
+          // entries, but league_payouts() only ranks the ones who paid — so
+          // "1 / 6" was counting five people who cannot win anything. Same
+          // mistake the prize pool made before 0025.
+          players:   potRow?.paid ?? standings.length,
           picksMade: open.filter(m => preds[m.id]).length,
           openCount: open.length,
           nextGw,

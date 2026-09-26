@@ -425,6 +425,51 @@ for (const [what, okv] of joinChecks) {
   console.log(`  ${okv ? 'OK  ' : 'FAIL'} between seasons: ${what}`)
 }
 
+// ── a season that has merely OPENED ──────────────────────────────────────────
+//
+// Distinct from the rollover case above. There, the new league was empty and
+// falling back to last season was right. Here somebody has joined it — so the
+// new season is the right thing to show, and it must appear in the picker.
+// The old filter kept only 'active' and 'complete', so a league sitting at
+// 'open' was invisible and the page quietly showed last season instead.
+const OPEN = { ...NEXT, status: 'open' }
+const octx = await b.newContext()
+await octx.addInitScript(([k, v]) => {
+  try { window.localStorage.setItem(k, v) } catch { /* private mode */ }
+}, ['sb-placeholder-auth-token', JSON.stringify(session)])
+await octx.route('**/placeholder.supabase.co/**', route => {
+  const url  = new URL(route.request().url())
+  const path = url.pathname.replace('/rest/v1/', '')
+  if (path === 'leagues') return route.fulfill({ json: [DONE, OPEN] })
+  if (path === 'standings') {
+    const forNew = url.search.includes('league_id=eq.2')
+    return route.fulfill({ json: forNew
+      ? [{ player_id: 'p9', username: 'newcomer', full_name: null, club: null,
+           club_crest: null, points: 0, exact_scores: 0, correct_outcomes: 0,
+           joker_points: 0, wildcard_saves: 0, picks_made: 0, rank: 1, ordering: 1 }]
+      : STUBS['standings'] })
+  }
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+const op = await octx.newPage()
+await op.goto('http://localhost:4190/leaderboard', { waitUntil: 'networkidle' })
+await op.waitForFunction(
+  () => /Finding Feet/.test(document.body.innerText ?? ''), null, { timeout: 15000 },
+).catch(() => {})
+await op.waitForTimeout(400)
+const openText = (await op.textContent('body') ?? '')
+
+const openChecks = [
+  ['an open season is shown, not last one', /newcomer/.test(openText)],
+  ['and last season is still offered',      /Early Doors/.test(openText)],
+  ['no payouts card on an unfinished one', !/Final payouts/i.test(openText)],
+]
+for (const [what, okv] of openChecks) {
+  if (!okv) bad++
+  console.log(`  ${okv ? 'OK  ' : 'FAIL'} open season: ${what}`)
+}
+
 await b.close()
 console.log(bad === 0 ? '\n  every route renders, zero uncaught errors' : `\n  ${bad} check(s) failed`)
 if (bad > 0) process.exitCode = 1

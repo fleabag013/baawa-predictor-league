@@ -143,13 +143,29 @@ export async function getLeagues() {
   return data ?? []
 }
 
-/** The league to show by default: the active one, else the next upcoming one. */
-export async function getCurrentLeague() {
-  const leagues = await getLeagues()
+/**
+ * The league to show: the active one, else the next one due, else the most
+ * recent.
+ *
+ * Exported because three screens had each reimplemented this and none of them
+ * agreed. The leaderboard filtered to active-or-complete, so a league that was
+ * merely 'open' vanished from it entirely and the page fell back to last
+ * season. The admin panel looked for 'active' and then gave up to leagues[0],
+ * which is league ONE — so it opened on a finished season every time. Both
+ * were right about the active case and wrong about everything else.
+ *
+ * `current_league_id()` in the database is the same rule. If one changes,
+ * change both.
+ */
+export function pickCurrentLeague(leagues) {
   return leagues.find(l => l.status === 'active')
       ?? leagues.find(l => l.status === 'open' || l.status === 'upcoming')
       ?? leagues[leagues.length - 1]
       ?? null
+}
+
+export async function getCurrentLeague() {
+  return pickCurrentLeague(await getLeagues())
 }
 
 /**

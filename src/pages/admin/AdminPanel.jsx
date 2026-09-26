@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import BaawaHeader from '../../components/BaawaHeader'
-import { getLeagues, getLeagueMatches, formatCountdown } from '../../services/predictions'
+import { getLeagues, getLeagueMatches, formatCountdown, pickCurrentLeague
+} from '../../services/predictions'
 import { pickActiveGameweek, gameweekLocksAt } from '../../utils/gameweek'
 import {
   roster, setPaid, setAdmin, setEntryFee, setLeagueStatus,
@@ -36,7 +37,9 @@ export default function AdminPanel() {
   useEffect(() => {
     getLeagues().then(ls => {
       setLeagues(ls)
-      setLeagueId(prev => prev ?? ls.find(l => l.status === 'active')?.id ?? ls[0]?.id ?? null)
+      // ls[0] is league ONE, so the old fallback opened the admin panel on a
+      // finished season whenever the current league was merely 'open'.
+      setLeagueId(prev => prev ?? pickCurrentLeague(ls)?.id ?? null)
     }).catch(e => setError(e.message))
   }, [])
 
