@@ -340,7 +340,8 @@ const overChecks = [
   ['falls back to the finished season', /Early Doors/.test(overText)],
   ['and shows its table',               /AD21/.test(overText)],
   ['offers both seasons',               /Finding Feet/.test(overText)],
-  ['marks the finished one final',      /final/i.test(overText)],
+  ['marks the finished one completed',  /League 1 · Early Doors · Completed/.test(overText)],
+  ['numbers the seasons',               /League 2 · Finding Feet/.test(overText)],
   // The picker is a <select> now, not a row of pills. A select stays one
   // control at six seasons; the pills wrapped and shoved the pot card down.
   ['the picker is a dropdown',          (await rp.locator('select').count()) === 1],

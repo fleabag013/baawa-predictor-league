@@ -6,6 +6,7 @@ import OddsBar from '../components/OddsBar'
 import FormDots from '../components/FormDots'
 import { formatKickoffIST } from '../utils/time'
 import { getLeagues, getLeagueMatches, getClubForm, isFinished } from '../services/predictions'
+import { leagueTitle } from '../utils/league'
 
 /** Read-only fixture list, by league and gameweek. No picks, no inputs. */
 export default function Matches() {
@@ -53,7 +54,7 @@ export default function Matches() {
         <select className="input" value={leagueId ?? ''} style={{ width: '100%', marginBottom: 18 }}
           onChange={e => setLeagueId(Number(e.target.value))}>
           {leagues.map(l => (
-            <option key={l.id} value={l.id}>{l.sequence}. {l.name} — GW{l.first_gw}-{l.last_gw}</option>
+            <option key={l.id} value={l.id}>{leagueTitle(l.sequence, l.name)} · GW{l.first_gw}–{l.last_gw}</option>
           ))}
         </select>
 

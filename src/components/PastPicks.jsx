@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import TeamCrest from './TeamCrest'
 import { getPickLeagues, getPlayerPicks } from '../services/predictions'
+import { leagueTitle } from '../utils/league'
 
 /**
  * Every pick a player has already had scored, by league and gameweek.
@@ -97,7 +98,7 @@ export default function PastPicks({ playerId, isMe, username }) {
                     border: `1px solid ${l.league_id === leagueId ? 'var(--accent)' : 'var(--border)'}`,
                     color: l.league_id === leagueId ? 'var(--accent)' : 'var(--text-muted)',
                   }}>
-                  {l.league_name} · {l.points}
+                  {leagueTitle(l.league_sequence, l.league_name)} · {l.points}
                 </button>
               ))}
             </div>

@@ -10,6 +10,7 @@ import {
   isMatchLocked, isFinished, msUntilLock,
 } from '../services/predictions'
 import { pickActiveGameweek } from '../utils/gameweek'
+import { leagueTitle } from '../utils/league'
 
 /**
  * Score entry for one gameweek at a time.
@@ -354,7 +355,7 @@ function Header({ league, gameweek, nav }) {
       <div>
         <BaawaHeader page="predictions" />
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-          {league ? `${league.name} · Gameweek ${gameweek ?? '—'}` : '—'}
+          {league ? `${leagueTitle(league.sequence, league.name)} · Gameweek ${gameweek ?? '—'}` : '—'}
         </div>
       </div>
       <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>

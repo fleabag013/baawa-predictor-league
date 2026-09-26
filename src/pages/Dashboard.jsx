@@ -11,6 +11,7 @@ import {
   getStandings, getMyEntries, joinLeague, isMatchLocked, getClubs, getLeaguePot,
 } from '../services/predictions'
 import { withTimeout } from '../utils/promise'
+import { leagueTitle } from '../utils/league'
 
 /**
  * The hub. Laid out like the World Cup dashboard, because that layout was
@@ -121,7 +122,7 @@ export default function Dashboard() {
           <div>
             <BaawaHeader page="dashboard" />
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-              {profile?.username ?? '—'}{league ? ` · ${league.name}` : ''}
+              {profile?.username ?? '—'}{league ? ` · ${leagueTitle(league.sequence, league.name)}` : ''}
             </div>
           </div>
           <button className="nav-btn" onClick={async () => { await signOut(); nav('/') }}>Sign out</button>
@@ -144,7 +145,7 @@ export default function Dashboard() {
         ) : !joined ? (
           <>
             <Panel>
-              <Empty glyph="🎟" title={`Join ${league.name}`}
+              <Empty glyph="🎟" title={`Join ${leagueTitle(league.sequence, league.name)}`}
                 body={`Entry ₹${league.entry_fee}. Entries close when the first match kicks off.`} />
               <button className="btn btn-primary" onClick={handleJoin} style={{ marginTop: 14 }}>
                 Join this league

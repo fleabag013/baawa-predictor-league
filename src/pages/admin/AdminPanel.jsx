@@ -5,6 +5,7 @@ import BaawaHeader from '../../components/BaawaHeader'
 import { getLeagues, getLeagueMatches, formatCountdown, pickCurrentLeague
 } from '../../services/predictions'
 import { pickActiveGameweek, gameweekLocksAt } from '../../utils/gameweek'
+import { leagueTitle, STATUS_LABEL } from '../../utils/league'
 import {
   roster, setPaid, setAdmin, setEntryFee, setLeagueStatus,
   correctScore, rescore, publishPicks, getPickStatus, getPayouts,
@@ -71,7 +72,7 @@ export default function AdminPanel() {
         <select className="input" value={leagueId ?? ''} style={{ flex: 1, minWidth: 160 }}
           onChange={e => setLeagueId(Number(e.target.value))}>
           {leagues.map(l => (
-            <option key={l.id} value={l.id}>{l.sequence}. {l.name} (GW{l.first_gw}-{l.last_gw})</option>
+            <option key={l.id} value={l.id}>{leagueTitle(l.sequence, l.name)} · GW{l.first_gw}–{l.last_gw} · {STATUS_LABEL[l.status] ?? l.status}</option>
           ))}
         </select>
       </div>
@@ -487,13 +488,13 @@ function LeagueTab({ league, run, busy }) {
 
   return (
     <Card>
-      <H>{league.name}</H>
+      <H>{leagueTitle(league.sequence, league.name)}</H>
       <Row label="Matchweeks" value={`${league.first_gw} – ${league.last_gw}`} />
       <Row label="Window" value={
         league.starts_at
           ? `${new Date(league.starts_at).toLocaleDateString('en-GB')} → ${new Date(league.ends_at).toLocaleDateString('en-GB')}`
           : 'set by the fixture sync'} />
-      <Row label="Status" value={league.status} />
+      <Row label="Status" value={STATUS_LABEL[league.status] ?? league.status} />
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14 }}>
         <span style={{ fontSize: 13, flex: 1 }}>Entry fee (₹)</span>
@@ -506,8 +507,8 @@ function LeagueTab({ league, run, busy }) {
       <div style={{ display: 'flex', gap: 6, marginTop: 14, flexWrap: 'wrap' }}>
         {['upcoming', 'open', 'active', 'complete'].map(s => (
           <button key={s} className="nav-btn" disabled={busy || league.status === s} style={{ fontSize: 11 }}
-            onClick={() => run(() => setLeagueStatus(league.id, s), `Status set to ${s}`)}>
-            {s}
+            onClick={() => run(() => setLeagueStatus(league.id, s), `Status set to ${STATUS_LABEL[s]}`)}>
+            {STATUS_LABEL[s]}
           </button>
         ))}
       </div>

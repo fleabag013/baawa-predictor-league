@@ -6,6 +6,7 @@ import TeamCrest from '../components/TeamCrest'
 import UpsetCard from '../components/UpsetCard'
 import GuestBanner from '../components/GuestBanner'
 import { getLeagues, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets, getPayouts, pickCurrentLeague } from '../services/predictions'
+import { leagueTitle, STATUS_LABEL } from '../utils/league'
 
 /**
  * Per-league standings.
@@ -82,9 +83,10 @@ export default function Leaderboard() {
         // opened — so with Early Doors finished and Finding Feet still 'open',
         // the new season was not even in the picker and the page silently
         // showed last season instead.
+        // Oldest first, so the numbers read 1, 2, 3 down the list.
         const shown = all
           .filter(l => l.status !== 'draft')
-          .sort((a, b) => b.sequence - a.sequence)
+          .sort((a, b) => a.sequence - b.sequence)
         setLeagues(shown)
 
         // The same rule the dashboard and the admin panel use.
@@ -100,7 +102,8 @@ export default function Leaderboard() {
         // single player has entered, the new league is the right thing to show.
         const rows0 = await getStandings(current.id)
         if (!active) return
-        const done = shown.find(l => l.status === 'complete')
+        // The most recent finished season, now that the list runs oldest first.
+        const done = [...shown].reverse().find(l => l.status === 'complete')
         setLeague(rows0.length === 0 && done ? done : current)
       } catch (err) {
         console.warn('[leaderboard] could not list leagues:', err.message)
@@ -189,7 +192,7 @@ export default function Leaderboard() {
                 printing it twice reads like a stutter. */}
             {leagues.length <= 1 && (
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                {league?.name ?? '—'}
+                {league ? leagueTitle(league.sequence, league.name) : '—'}
               </div>
             )}
           </div>
@@ -222,7 +225,7 @@ export default function Leaderboard() {
             >
               {leagues.map(l => (
                 <option key={l.id} value={l.id}>
-                  {l.name}{l.status === 'complete' ? ' · final' : ''}
+                  {leagueTitle(l.sequence, l.name)}{STATUS_LABEL[l.status] ? ` · ${STATUS_LABEL[l.status]}` : ''}
                 </option>
               ))}
             </select>
@@ -299,7 +302,7 @@ export default function Leaderboard() {
           }}>
             <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em',
                           color: 'var(--gold)', marginBottom: 12 }}>
-              Final payouts · {league?.name}
+              Final payouts · {leagueTitle(league?.sequence, league?.name)}
             </div>
             {payouts.filter(p => p.payout > 0).map((p, i) => (
               <div key={p.player_id ?? `x${i}`} style={{

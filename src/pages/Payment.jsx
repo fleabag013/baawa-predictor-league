@@ -5,6 +5,7 @@ import BaawaHeader from '../components/BaawaHeader'
 import { supabase } from '../lib/supabase'
 import { signOut } from '../services/auth'
 import { getCurrentLeague } from '../services/predictions'
+import { leagueTitle } from '../utils/league'
 
 /**
  * How to pay, and whether it has landed.
@@ -112,7 +113,7 @@ export default function Payment() {
               <div style={{ fontSize: 40, marginBottom: 12, color: 'var(--pine)' }}>✓</div>
               <div style={{ fontWeight: 600, fontSize: 17, marginBottom: 6 }}>You&apos;re paid up</div>
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 18 }}>
-                You&apos;re eligible for prizes in {league?.name ?? 'this league'}.
+                You&apos;re eligible for prizes in {league ? leagueTitle(league.sequence, league.name) : 'this league'}.
               </div>
               <button className="btn btn-primary" onClick={() => nav('/dashboard')}>Go to dashboard</button>
             </div>
@@ -123,7 +124,7 @@ export default function Payment() {
               <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0, lineHeight: 1.6 }}>
                 Hey <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{username}</span> — pay
                 {' '}<span style={{ color: 'var(--gold)', fontWeight: 600 }}>₹{fee.toLocaleString('en-IN')}</span>
-                {' '}to join {league?.name ?? 'the league'}.
+                {' '}to join {league ? leagueTitle(league.sequence, league.name) : 'the league'}.
               </p>
             </Card>
 

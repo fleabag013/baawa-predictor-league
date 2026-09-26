@@ -9,6 +9,7 @@ import TeamCrest from '../components/TeamCrest'
 import PinInput from '../components/PinInput'
 import PastPicks from '../components/PastPicks'
 import ClubBackdrop from '../components/ClubBackdrop'
+import { leagueTitle } from '../utils/league'
 
 /**
  * A player's page: who they are, and every league they have finished.
@@ -281,7 +282,7 @@ export default function PlayerProfile() {
                   <span style={{ fontSize: h.rank <= 3 ? 20 : 14, fontFamily: h.rank <= 3 ? 'inherit' : 'var(--font-mono)', color: h.rank <= 3 ? 'var(--gold)' : 'var(--text-muted)', width: 32 }}>
                     {{ 1: '🥇', 2: '🥈', 3: '🥉' }[h.rank] ?? h.rank}
                   </span>
-                  <span style={{ flex: 1, fontSize: 14 }}>{h.league_name}</span>
+                  <span style={{ flex: 1, fontSize: 14 }}>{leagueTitle(h.sequence, h.league_name)}</span>
                   <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     {h.exact_scores}🎯 {h.correct_outcomes}✓
                   </span>

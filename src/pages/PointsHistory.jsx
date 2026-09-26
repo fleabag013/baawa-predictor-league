@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import BaawaHeader from '../components/BaawaHeader'
 import { getPlayerBreakdown, getLeagues } from '../services/predictions'
+import { leagueTitle } from '../utils/league'
 
 /**
  * Gameweek-by-gameweek breakdown of how someone scored in one league.
@@ -50,7 +51,7 @@ export default function PointsHistory() {
           <div>
             <BaawaHeader page="points" />
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-              {username} · {league?.name ?? ''}
+              {username} · {leagueTitle(league?.sequence, league?.name)}
             </div>
           </div>
           <button className="nav-btn" onClick={() => nav(-1)}>← Back</button>
