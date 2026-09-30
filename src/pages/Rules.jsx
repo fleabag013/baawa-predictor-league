@@ -1,22 +1,26 @@
 import { Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
-import { getPrizeSplit } from '../services/predictions'
+import { getCurrentLeague, prizePlaces, ordinal } from '../services/predictions'
+import { leagueTitle } from '../utils/league'
 import BaawaHeader from '../components/BaawaHeader'
 
 /** Single source of truth for the player-facing rules. Every number here is
  *  enforced in the database — see db/migrations. */
 export default function Rules() {
-  // Reachable before signing in, so prize_split is granted to anon (0019).
-  // A failure here leaves the percentages as dashes rather than showing a
-  // number that might be wrong.
-  const [split, setSplit] = useState(null)
+  // Reachable before signing in, so the split is exposed on public_leagues
+  // (0035). It is the current league's split: each league keeps its own, so
+  // league 1's three places and league 2's five can both be right. A failure
+  // leaves the percentages as dashes rather than showing a number that might
+  // be wrong.
+  const [league, setLeague] = useState(null)
   useEffect(() => {
     let active = true
-    getPrizeSplit()
-      .then(s => { if (active) setSplit(s) })
+    getCurrentLeague()
+      .then(l => { if (active) setLeague(l) })
       .catch(err => console.warn('[rules] prize split unavailable:', err.message))
     return () => { active = false }
   }, [])
+  const places = prizePlaces(league)
 
   return (
     <div className="page fade-in" style={{ justifyContent: 'flex-start', paddingBottom: 88 }}>
@@ -59,17 +63,18 @@ export default function Rules() {
             Nothing can be changed after the lock — that is what makes showing them safe.</p>
         </Section>
 
-        {/* Read from prize_split, never restated. These numbers decide who gets
-            paid what, and a rules page quoting a percentage the payout function
-            does not use is worse than no rules page. */}
-        <Section title="Prizes — % of the total pot">
-          <Row left="1st" right={split ? `${split.first_pc}%` : '—'} />
-          <Row left="2nd" right={split ? `${split.second_pc}%` : '—'} />
-          <Row left="3rd" right={split ? `${split.third_pc}%` : '—'} />
-          <Row left="Admin" right={split ? `${split.admin_pc}%` : '—'} />
-          <p style={p}>Tied places pool the prizes they occupy and split them equally.
-            {split && ` Two tied for 1st take ${((split.first_pc + split.second_pc) / 2)
-              .toFixed(1).replace(/\.0$/, '')}% each and the next player is 3rd on ${split.third_pc}%.`}</p>
+        {/* Read from the league row, never restated. These numbers decide who
+            gets paid what, and a rules page quoting a percentage the payout
+            function does not use is worse than no rules page. */}
+        <Section title={league ? `Prizes · ${leagueTitle(league.sequence, league.name)} · % of the total pot` : 'Prizes — % of the total pot'}>
+          {places.length === 0
+            ? <Row left="1st" right="—" />
+            : places.map((pc, i) => <Row key={i} left={ordinal(i + 1)} right={`${pc}%`} />)}
+          <Row left="Admin" right={league?.admin_pc != null ? `${league.admin_pc}%` : '—'} />
+          <p style={p}>Each league sets its own split before it starts, and it cannot change once
+            the first match locks. Tied places pool the prizes they occupy and split them equally.
+            {places.length >= 3 && ` Two tied for 1st take ${((places[0] + places[1]) / 2)
+              .toFixed(1).replace(/\.0$/, '')}% each and the next player is 3rd on ${places[2]}%.`}</p>
         </Section>
 
         <Section title="Tiebreak">
@@ -78,7 +83,7 @@ export default function Rules() {
         </Section>
 
         <Section title="The admin plays">
-          <p style={p}>The admin takes {split ? `${split.admin_pc}%` : 'a fixed share'} of the pot
+          <p style={p}>The admin takes {league?.admin_pc != null ? `${league.admin_pc}%` : 'a fixed share'} of the pot
             and also competes for the prizes. Stated plainly so nobody is surprised.</p>
         </Section>
 

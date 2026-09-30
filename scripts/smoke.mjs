@@ -78,12 +78,12 @@ const KICK = new Date(Date.now() + 86_400_000).toISOString()
 const STUBS = {
   'leagues': [{ id: 1, slug: 'bpl-1', name: 'Baawa Premier League', sequence: 1,
                 first_gw: 1, last_gw: 5, status: 'active',
-                starts_at: '2026-08-21', ends_at: '2026-09-20', entry_fee: 500 }],
+                starts_at: '2026-08-21', ends_at: '2026-09-20', entry_fee: 500,
+                admin_pc: 10, prize_pc: [40, 20, 15, 10, 5] }],
   'standings': [{ player_id: '00000000-0000-0000-0000-000000000001', username: 'flea',
                   full_name: 'Flea', club: 'Arsenal FC', club_crest: null, points: 12,
                   exact_scores: 2, correct_outcomes: 6, joker_points: 0,
                   wildcard_saves: 0, picks_made: 10, rank: 1, ordering: 1 }],
-  'prize_split': { admin_pc: 10, first_pc: 50, second_pc: 27, third_pc: 13 },
   'league_entries': [{ league_id: 1, player_id: '00000000-0000-0000-0000-000000000001',
                        paid: true, joined_at: '2026-08-20T00:00:00Z' }],
   'rpc/league_pot': [{ entry_fee: 500, paid: 22, entered: 25, pot: 11000 }],
@@ -136,6 +136,9 @@ const upsetChecks = [
   ['credits the callers',        /tinku/.test(lb) && /monty/.test(lb)],
   ['singles out the exact call', /had the exact score/i.test(lb)],
   ['standings still render',     /Baawa Premier League/.test(lb)],
+  // The split comes from the league row. This league pays five places, so the
+  // pot card must show five, priced off the ₹11,000 pot: 40% and 5%.
+  ['pot card pays five places',  /5th/.test(lb) && /₹4,400/.test(lb) && /₹550/.test(lb)],
   ['no uncaught errors',         errors2.length === 0],
 ]
 for (const [what, ok] of upsetChecks) {
@@ -292,10 +295,10 @@ for (const [what, okv] of guestChecks) {
 // them.
 const DONE = { id: 1, slug: 'bpl-1', name: 'Early Doors', sequence: 1, first_gw: 1,
                last_gw: 5, status: 'complete', starts_at: '2026-08-21',
-               ends_at: '2026-09-20', entry_fee: 500 }
+               ends_at: '2026-09-20', entry_fee: 500, admin_pc: 10, prize_pc: [50, 25, 15] }
 const NEXT = { id: 2, slug: 'bpl-2', name: 'Finding Feet', sequence: 2, first_gw: 6,
                last_gw: 10, status: 'active', starts_at: '2026-09-25',
-               ends_at: '2026-10-25', entry_fee: 500 }
+               ends_at: '2026-10-25', entry_fee: 500, admin_pc: 10, prize_pc: [40, 20, 15, 10, 5] }
 
 const rctx = await b.newContext()
 await rctx.addInitScript(([k, v]) => {

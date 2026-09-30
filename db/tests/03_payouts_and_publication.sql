@@ -69,15 +69,15 @@ begin
       rpad(coalesce(r.username,'-'),20), coalesce(r.rank::text,'-'),
       coalesce(r.points::text,'-'), coalesce(r.share_pc::text,'-'), r.payout;
   end loop;
-  -- Expectations are DERIVED from prize_split, not restated. An earlier version
+  -- Expectations are DERIVED from the league's prize_pc (0035), not restated. An earlier version
   -- hardcoded 750/750/200/0, so changing the admin cut broke a payout test that
   -- had nothing to do with the change and said nothing useful about it.
-  select floor(2000 * (first_pc + second_pc) / 200.0) into want from prize_split where id;
+  select floor(2000 * (prize_pc[1] + prize_pc[2]) / 200.0) into want from leagues where id = lid;
   select payout into got from league_payouts(lid) where username='pat';
   assert got = want, format('9a FAILED: tied winner got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='quin';
   assert got = want, format('9a FAILED: other tied winner got %s, expected %s', got, want);
-  select floor(2000 * third_pc / 100.0) into want from prize_split where id;
+  select floor(2000 * prize_pc[3] / 100.0) into want from leagues where id = lid;
   select payout into got from league_payouts(lid) where username='rae';
   assert got = want, format('9a FAILED: third place got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='sol';
@@ -88,7 +88,7 @@ begin
   select id into lid from leagues where sequence = 4;
   select payout into got from league_payouts(lid) where username='pat';
   assert got = 1000, format('9b FAILED: winner got %s, expected 1000', got);
-  select floor(2000 * (second_pc + third_pc) / 200.0) into want from prize_split where id;
+  select floor(2000 * (prize_pc[2] + prize_pc[3]) / 200.0) into want from leagues where id = lid;
   select payout into got from league_payouts(lid) where username='quin';
   assert got = want, format('9b FAILED: tied 2nd got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='rae';
@@ -97,7 +97,7 @@ begin
 
   -- 9c. two tie for 3rd -> 1000, 500, then 5% each (100)
   select id into lid from leagues where sequence = 5;
-  select floor(2000 * third_pc / 200.0) into want from prize_split where id;
+  select floor(2000 * prize_pc[3] / 200.0) into want from leagues where id = lid;
   select payout into got from league_payouts(lid) where username='rae';
   assert got = want, format('9c FAILED: tied 3rd got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='sol';
@@ -106,7 +106,7 @@ begin
 
   -- 9d. three tie for 1st -> (50+25+10)/3 = 28.3333% -> floor 566 each, 4th gets nothing
   select id into lid from leagues where sequence = 6;
-  select floor(2000 * (first_pc + second_pc + third_pc) / 300.0) into want from prize_split where id;
+  select floor(2000 * (prize_pc[1] + prize_pc[2] + prize_pc[3]) / 300.0) into want from leagues where id = lid;
   select payout into got from league_payouts(lid) where username='pat';
   assert got = want, format('9d FAILED: three-way tied winner got %s, expected %s', got, want);
   select payout into got from league_payouts(lid) where username='sol';
@@ -116,8 +116,8 @@ begin
   -- 9e. nothing is invented or lost: payouts + admin/rounding row = the pot
   select sum(payout) into total_paid from league_payouts(lid);
   assert total_paid = 2000, format('9e FAILED: payouts sum to %s, pot is 2000', total_paid);
-  select 2000 - 3 * floor(2000 * (first_pc + second_pc + third_pc) / 300.0) into want
-    from prize_split where id;
+  select 2000 - 3 * floor(2000 * (prize_pc[1] + prize_pc[2] + prize_pc[3]) / 300.0) into want
+    from leagues where id = lid;
   select payout into got from league_payouts(lid) where username = '(admin + rounding)';
   assert got = want,
     format('9e FAILED: admin+rounding row is %s, expected %s', got, want);

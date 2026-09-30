@@ -99,11 +99,13 @@ end $$;
 do $$
 declare r record; pot int;
 begin
-  assert (select admin_pc + first_pc + second_pc + third_pc from prize_split where id) = 100,
+  -- League 1's split, which is what it was paid on. Read from the league since
+  -- 0035; the old one-row prize_split table is gone.
+  assert (select prize_split_is_valid(admin_pc, prize_pc) from leagues where sequence = 1),
     '50a FAILED: the split does not total 100';
-  assert (select admin_pc from prize_split where id) = 10,
+  assert (select admin_pc from leagues where sequence = 1) = 10,
     '50a FAILED: admin cut is not 10%';
-  assert (select third_pc from prize_split where id) = 15,
+  assert (select prize_pc[3] from leagues where sequence = 1) = 15,
     '50a FAILED: third place is not 15%';
   raise notice 'ok   50a split is 50 / 25 / 15, admin 10, totalling 100';
 

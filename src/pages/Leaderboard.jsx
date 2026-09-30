@@ -5,7 +5,7 @@ import BaawaHeader from '../components/BaawaHeader'
 import TeamCrest from '../components/TeamCrest'
 import UpsetCard from '../components/UpsetCard'
 import GuestBanner from '../components/GuestBanner'
-import { getLeagues, getStandings, getMyEntries, getPrizeSplit, getLeaguePot, getUpsets, getPayouts, pickCurrentLeague } from '../services/predictions'
+import { getLeagues, getStandings, getMyEntries, getLeaguePot, prizePlaces, ordinal, getUpsets, getPayouts, pickCurrentLeague } from '../services/predictions'
 import { leagueTitle, STATUS_LABEL } from '../utils/league'
 
 /**
@@ -17,8 +17,8 @@ import { leagueTitle, STATUS_LABEL } from '../utils/league'
  * page. This reads a server-side `standings` view. Nothing is computed here and
  * nothing is written back.
  *
- * Prize percentages are of the TOTAL pot and are read from prize_split,
- * one denominator. The old page showed a "distributable" figure of
+ * Prize percentages are of the TOTAL pot and are read from the league's own
+ * prize_pc (0035), one denominator. The old page showed a "distributable" figure of
  * `players × 500 × 0.9` and then percentages of *that*, which is the
  * two-denominator confusion the rebuild set out to remove.
  */
@@ -32,15 +32,12 @@ function agoLabel(ts) {
   return h === 1 ? '1 hour ago' : `${h} hours ago`
 }
 
-// Colours only. The percentages come from prize_split — they used to live here
-// as constants, and the rupee figures below were computed from them, so an admin
-// changing the split moved the money while this screen kept quoting the old
-// numbers. Nothing about the payout may be written down twice.
-const PRIZE_STYLE = [
-  { place: '1st', key: 'first_pc',  color: '#FB923C' },
-  { place: '2nd', key: 'second_pc', color: '#8A9E8D' },
-  { place: '3rd', key: 'third_pc',  color: '#A89880' },
-]
+// Colours only, by finishing place. The percentages come from the league's
+// prize_pc — they used to live here as constants, and the rupee figures below
+// were computed from them, so an admin changing the split moved the money while
+// this screen kept quoting the old numbers. Nothing about the payout may be
+// written down twice. Places past the fifth reuse the last colour.
+const PLACE_COLORS = ['#FB923C', '#8A9E8D', '#A89880', '#7C8B99', '#8C8577']
 
 export default function Leaderboard() {
   const nav = useNavigate()
@@ -51,7 +48,6 @@ export default function Leaderboard() {
   const [pool, setPool] = useState(null)   // { entry_fee, paid, entered, pot }
   const [loading,  setLoading]  = useState(true)
   const [fetchedAt, setFetchedAt] = useState(null)
-  const [split, setSplit] = useState(null)
   const [upset, setUpset] = useState(null)
   const [leagues, setLeagues] = useState([])
   const [payouts, setPayouts] = useState(null)
@@ -120,16 +116,14 @@ export default function Leaderboard() {
     setLoading(true)
     ;(async () => {
       try {
-        const [standings, entries, prizeSplit, potRow] = await Promise.all([
+        const [standings, entries, potRow] = await Promise.all([
           getStandings(league.id),
           getMyEntries(),
-          getPrizeSplit(),
           getLeaguePot(league.id),
         ])
         if (!active) return
         setRows(standings)
         setPool(potRow)
-        setSplit(prizeSplit)
         setFetchedAt(Date.now())
         void entries
 
@@ -169,6 +163,7 @@ export default function Leaderboard() {
   // Asked for, not recomputed. rows.length counts everyone who joined; the
   // money only ever came from the ones who paid.
   const pot     = pool?.pot ?? 0
+  const places  = prizePlaces(league)
   const paid    = pool?.paid ?? 0
   const entered = pool?.entered ?? 0
   const owing   = Math.max(0, entered - paid)
@@ -265,24 +260,21 @@ export default function Leaderboard() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {PRIZE_STYLE.map(p => {
-                const pc = split?.[p.key]
-                return (
-                  <div key={p.place} style={{ background: 'var(--card-hover)', borderRadius: 10, padding: '10px 12px', textAlign: 'center' }}>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{p.place}</div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 16, color: p.color }}>
-                      {pc == null ? '—' : `₹${Math.floor(pot * pc / 100).toLocaleString('en-IN')}`}
-                    </div>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-                      {pc == null ? '' : `(${pc}%)`}
-                    </div>
+            {/* One card per paid place, however many the league pays. Five fit
+                one row at phone width only with the tighter padding and type. */}
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(places.length, 1)}, minmax(0, 1fr))`, gap: places.length > 3 ? 6 : 8 }}>
+              {places.map((pc, i) => (
+                <div key={i} style={{ background: 'var(--card-hover)', borderRadius: 10, padding: places.length > 3 ? '10px 4px' : '10px 12px', textAlign: 'center', minWidth: 0 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{ordinal(i + 1)}</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: places.length > 3 ? 13 : 16, color: PLACE_COLORS[Math.min(i, PLACE_COLORS.length - 1)], whiteSpace: 'nowrap' }}>
+                    ₹{Math.floor(pot * pc / 100).toLocaleString('en-IN')}
                   </div>
-                )
-              })}
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>({pc}%)</div>
+                </div>
+              ))}
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'center', marginTop: 8 }}>
-              {split ? `Admin ${split.admin_pc}% · ` : ''}all percentages are of the total pot · tied places split the pooled prizes
+              {league?.admin_pc != null ? `Admin ${league.admin_pc}% · ` : ''}all percentages are of the total pot · tied places split the pooled prizes
             </div>
           </div>
         )}

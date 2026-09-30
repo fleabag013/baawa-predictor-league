@@ -137,7 +137,7 @@ export async function getLeagues() {
   const guest = await isGuest()
   const { data, error } = await supabase
     .from(guest ? 'public_leagues' : 'leagues')
-    .select('id, slug, name, sequence, first_gw, last_gw, status, starts_at, ends_at, entry_fee')
+    .select('id, slug, name, sequence, first_gw, last_gw, status, starts_at, ends_at, entry_fee, admin_pc, prize_pc')
     .order('sequence')
   if (error) throw friendly(error, 'Could not load leagues.')
   return data ?? []
@@ -169,21 +169,20 @@ export async function getCurrentLeague() {
 }
 
 /**
- * The prize split, from the table that actually decides the payouts.
- *
- * Both the leaderboard and the rules page used to hardcode these percentages,
- * and the leaderboard derived its rupee figures from its own copy. So changing
- * the admin cut moved the money and left the screens quoting the old numbers —
- * showing a third-place prize that did not match what league_payouts() would
- * pay. One source, or the screens will drift from the bank again.
+ * The prize split lives on the league row (admin_pc, prize_pc) since 0035, so
+ * getLeagues() already carries it. Each league keeps the split it was played
+ * for: league 1 paid three places, league 2 pays five. There used to be a
+ * single prize_split table here, and changing it would have rewritten the
+ * payouts of a league that had already been paid.
  */
-export async function getPrizeSplit() {
-  const { data, error } = await supabase
-    .from('prize_split')
-    .select('admin_pc, first_pc, second_pc, third_pc')
-    .maybeSingle()
-  if (error) throw friendly(error, 'Could not load the prize split.')
-  return data ?? null
+export function prizePlaces(league) {
+  return Array.isArray(league?.prize_pc) ? league.prize_pc : []
+}
+
+export function ordinal(n) {
+  const t = n % 100
+  if (t >= 11 && t <= 13) return `${n}th`
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] ?? 'th'}`
 }
 
 /**

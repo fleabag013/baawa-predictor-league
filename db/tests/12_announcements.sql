@@ -84,10 +84,10 @@ begin
   select (claim->'payments'->0->>'pot')::int,
          (claim->'payments'->0->>'prize_money')::int into pot, prize;
   -- pot = entry fee x paid entries; prize money = pot less the admin's cut,
-  -- read from prize_split rather than a hardcoded 0.9 as the World Cup bot did.
+  -- read from the league's own admin_pc rather than a hardcoded 0.9 as the World Cup bot did.
   assert pot = 500 * (select count(*) from league_entries where league_id = lid and paid),
     format('34b FAILED: pot %s does not match fee x paid entries', pot);
-  assert prize = floor(pot * (100 - (select admin_pc from prize_split where id)) / 100.0),
+  assert prize = floor(pot * (100 - (select admin_pc from leagues where id = lid)) / 100.0),
     format('34b FAILED: prize money %s ignores the admin cut', prize);
   raise notice 'ok   34b marked paid -> announced with pot % and prize money %', pot, prize;
 
