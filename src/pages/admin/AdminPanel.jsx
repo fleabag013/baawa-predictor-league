@@ -138,27 +138,22 @@ function PlayersTab({ leagueId, run, busy }) {
   const locksAt  = activeGw != null ? gameweekLocksAt(matches, activeGw) : null
   const msToLock = locksAt ? locksAt.getTime() - Date.now() : null
 
+  // Paid entries only. An unpaid player's picks are refused by the database, so
+  // chasing them for picks is chasing the wrong thing: what they owe is the
+  // entry fee, and the Players card above says so. pick_status lists every
+  // entry, paid or not, so the filter is here, against the same roster.
+  const paidIds = new Set(rows.filter(r => r.paid && !r.pendingDeleteAt).map(r => r.playerId))
   const owing = chase
-    .filter(c => c.picks_left > 0 && c.gameweek === activeGw)
+    .filter(c => paidIds.has(c.player_id) && c.picks_left > 0 && c.gameweek === activeGw)
     .sort((a, b) => b.picks_left - a.picks_left || a.username.localeCompare(b.username))
   const active  = rows.filter(r => !r.pendingDeleteAt)
   const pending = rows.filter(r =>  r.pendingDeleteAt)
-  const paidCount = active.filter(r => r.paid).length
-  const unjoined  = active.filter(r => !r.paid).length
-
-  return (
-    <>
-      <Card>
-        <H>Players — {active.length}, {paidCount} paid</H>
-        <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.6 }}>
-          Only paid players can make picks, and only paid entries count towards the
-          pot. {unjoined > 0 && (
-            <span style={{ color: 'var(--gold)' }}>
-              {unjoined} {unjoined === 1 ? 'person is' : 'people are'} still waiting on you.
-            </span>
-          )}
-        </p>
-        {active.map(r => (
+  // Three groups, because they need three different things from the admin.
+  // Paid: nothing. Joined but unpaid: chasing for money, they have asked to play.
+  // Not entered: nothing yet, they have not asked. The old single list counted
+  // the last two together as "waiting on you", which put 25 people who had
+  // never joined into the same number as the 5 who had.
+  const renderPlayer = r => (
           <div key={r.playerId} style={{ padding: '9px 0', borderTop: '1px solid var(--border)' }}>
           {/* Name on one line, actions on the next.
               Sharing a single row does not survive a phone. At 390px, five
@@ -229,7 +224,28 @@ function PlayersTab({ leagueId, run, busy }) {
               </div>
             )}
           </div>
-        ))}
+  )
+
+  const paidRows    = active.filter(r => r.paid)
+  const unpaidRows  = active.filter(r => r.joined && !r.paid)
+  const outsideRows = active.filter(r => !r.joined && !r.paid)
+
+  return (
+    <>
+      <Card>
+        <H>Players — {active.length}</H>
+        <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '0 0 4px', lineHeight: 1.6 }}>
+          Only paid players can make picks, and only paid entries count towards the
+          pot. {unpaidRows.length > 0 && (
+            <span style={{ color: 'var(--gold)' }}>
+              {unpaidRows.length} {unpaidRows.length === 1 ? 'person has' : 'people have'} joined and {unpaidRows.length === 1 ? 'is' : 'are'} waiting on you.
+            </span>
+          )}
+        </p>
+        <Group title="Paid" rows={paidRows} empty="Nobody has paid yet." render={renderPlayer} />
+        <Group title="Joined, not paid" tone="var(--gold)" rows={unpaidRows}
+               empty="Nobody is waiting on you." render={renderPlayer} />
+        <Group title="Not entered" rows={outsideRows} empty="Everyone has joined." render={renderPlayer} />
       </Card>
 
       {/* ── The new PIN, shown once ──────────────────────────────────────────
@@ -326,7 +342,7 @@ function PlayersTab({ leagueId, run, busy }) {
       )}
 
       <Card>
-        <H>Still to pick{activeGw != null ? ` — GW${activeGw}` : ''}</H>
+        <H>Still to pick{activeGw != null ? ` — GW${activeGw}` : ''} · paid players</H>
         {activeGw == null ? (
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
             No open gameweek in this league.
@@ -338,9 +354,13 @@ function PlayersTab({ leagueId, run, busy }) {
                 ? <>Picks close in <b style={{ color: 'var(--gold)' }}>{formatCountdown(msToLock)}</b>, when the first match of GW{activeGw} kicks off its lock.</>
                 : <>GW{activeGw} has already started locking.</>}
             </p>
-            {owing.length === 0 ? (
+            {paidIds.size === 0 ? (
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+                Nobody has paid yet, so there is nobody to chase for picks.
+              </p>
+            ) : owing.length === 0 ? (
               <p style={{ fontSize: 13, color: 'var(--pine)', margin: 0 }}>
-                Everyone has picked GW{activeGw}.
+                Every paid player has picked GW{activeGw}.
               </p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
@@ -610,5 +630,20 @@ function Td({ children, align = 'right', mono, tone }) {
       fontFamily: mono ? 'var(--font-mono)' : undefined,
       color: tone, whiteSpace: 'nowrap',
     }}>{children}</td>
+  )
+}
+
+/** One titled section of the Players card, with a count and an empty line. */
+function Group({ title, rows, empty, render, tone }) {
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em',
+                    color: tone ?? 'var(--text-muted)', padding: '6px 0' }}>
+        {title} · {rows.length}
+      </div>
+      {rows.length === 0
+        ? <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 6px' }}>{empty}</p>
+        : rows.map(render)}
+    </div>
   )
 }
