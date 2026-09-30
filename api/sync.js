@@ -88,6 +88,23 @@ async function flushAnnouncements(supabase) {
  *
  * Never throws.
  */
+/**
+ * Stamp a refresh clock, and say so if it fails.
+ *
+ * These results used to be ignored. Supabase refused mark_odds_refreshed()
+ * (an UPDATE with no WHERE, see 0038), the clock never moved, and every tick
+ * was "due" — so the odds API was called every 15 minutes and the monthly
+ * allowance went in days, with nothing in any response to say why.
+ */
+async function stamp(supabase, fn) {
+  const { error } = await supabase.rpc(fn)
+  if (error) {
+    console.error(`[sync] ${fn} failed — the refresh clock did not move:`, error.message)
+    return `${fn}: ${error.message}`
+  }
+  return null
+}
+
 async function refreshOdds(supabase) {
   // Every exit says why. This function used to return a bare `null` from three
   // different branches, so "odds have not refreshed since 21 August" came with
@@ -114,7 +131,7 @@ async function refreshOdds(supabase) {
       // request used to leave odds_refreshed_at alone, so the next tick 15
       // minutes later tried again — and a request that times out on our side
       // can still be charged on theirs. The likeliest way 500 credits went in September.
-      await supabase.rpc('mark_odds_refreshed')
+      await stamp(supabase, 'mark_odds_refreshed')
       if (err.remaining != null) await supabase.rpc('record_odds_credits', { p_remaining: err.remaining })
       console.warn('[sync] odds fetch failed (backing off):', err.message)
       return { error: err.message, credits_remaining: err.remaining ?? null }
@@ -122,7 +139,7 @@ async function refreshOdds(supabase) {
 
     if (remaining != null) await supabase.rpc('record_odds_credits', { p_remaining: remaining })
     const { data, error } = await supabase.rpc('sync_odds', { p_rows: rows })
-    await supabase.rpc('mark_odds_refreshed')
+    const stampErr = await stamp(supabase, 'mark_odds_refreshed')
     if (error) {
       console.error('[sync] sync_odds rpc failed:', error.message)
       return { error: error.message }
@@ -131,7 +148,7 @@ async function refreshOdds(supabase) {
       console.warn(`[sync] odds: ${data.unmatched} priced fixtures matched nothing — check team_aliases`)
     }
     if (remaining != null) console.log(`[sync] odds credits remaining this month: ${remaining}`)
-    return { ...data, credits_remaining: remaining }
+    return { ...data, credits_remaining: remaining, ...(stampErr ? { stamp_error: stampErr } : {}) }
   } catch (err) {
     console.warn('[sync] odds refresh threw:', err.message)
     return { error: `threw: ${err.message}` }
@@ -159,7 +176,7 @@ async function refreshStandings(supabase, apiKey) {
 
     const rows = await fetchStandings(apiKey)
     const { data, error } = await supabase.rpc('sync_standings', { p_rows: rows })
-    await supabase.rpc('mark_standings_refreshed')
+    await stamp(supabase, 'mark_standings_refreshed')
     if (error) {
       console.error('[sync] sync_standings rpc failed:', error.message)
       return { error: error.message }

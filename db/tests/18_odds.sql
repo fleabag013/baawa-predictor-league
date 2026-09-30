@@ -154,26 +154,35 @@ begin
   assert odds_due() is true, '61c FAILED: 13h old prices were not refreshed';
   raise notice 'ok   61c away from kickoff -> twelve-hourly';
 
-  -- 61d. matchday: tighten to two-hourly, because this is when the price moves
-  -- and when anyone is actually looking at it.
+  -- 61d. a kickoff four hours away does not by itself call (0038). The
+  -- refresh is tied to each kickoff's T-2h mark, not to "matchday".
   insert into matches (league_id, external_id, gameweek, home, away, kickoff, status)
   values (1,'od_kick',5,'Chelsea','Newcastle', now() + interval '4 hours','scheduled');
-  update settings set odds_refreshed_at = now() - interval '90 minutes';
-  assert odds_due() is false, '61d FAILED: refreshed 90 minutes ago and asked again';
   update settings set odds_refreshed_at = now() - interval '3 hours';
-  assert odds_due() is true, '61d FAILED: 3h old prices four hours before kickoff were not refreshed';
-  raise notice 'ok   61d within 8h of a kickoff -> two-hourly';
+  assert odds_due() is false, '61d FAILED: called four hours out, before the T-2h mark';
+  raise notice 'ok   61d kickoff in 4h -> waits for the T-2h mark';
 
-  -- 61e. a finished match sitting inside the window must not hold the fast
-  -- cadence open forever — Monday's 8pm result would keep Tuesday on two-hourly.
+  -- 61e. inside two hours of kickoff, with the last fetch from before T-2h:
+  -- call, so the price is at most an hour old when picks lock at T-60.
+  update matches set kickoff = now() + interval '100 minutes' where external_id = 'od_kick';
+  update settings set odds_refreshed_at = now() - interval '30 minutes';
+  assert odds_due() is true, '61e FAILED: no refresh at T-2h';
+  raise notice 'ok   61e kickoff in 100 min, last fetch before T-2h -> call';
+
+  -- 61f. and only once per kickoff: fetched after T-2h, do not call again.
+  update settings set odds_refreshed_at = now() - interval '10 minutes';
+  assert odds_due() is false, '61f FAILED: called twice for the same kickoff';
+  raise notice 'ok   61f already fetched after T-2h -> not again';
+
+  -- 61g. a finished match inside the window does not trigger anything.
   delete from matches where external_id = 'od_kick';
   insert into matches (league_id, external_id, gameweek, home, away, kickoff,
                        home_score, away_score, status)
-  values (1,'od_soonfin',5,'Chelsea','Newcastle', now() + interval '4 hours',2,0,'finished');
+  values (1,'od_soonfin',5,'Chelsea','Newcastle', now() + interval '90 minutes',2,0,'finished');
   update settings set odds_refreshed_at = now() - interval '3 hours';
   assert odds_due() is false,
-    '61e FAILED: a finished match inside the 8-hour window kept the fast cadence running';
-  raise notice 'ok   61e a played match near the window does not force fast refreshes';
+    '61g FAILED: a finished match inside two hours triggered a refresh';
+  raise notice 'ok   61g a played match near kickoff does not call';
 
   raise notice '== 61. the refresh cadence stays inside the free allowance';
 end $$;
