@@ -96,23 +96,31 @@ async function refreshOdds(supabase) {
   // appeared in the response at all.
   if (!oddsConfigured()) return { skipped: 'ODDS_API_KEY not set in this environment' }
   try {
-    const { data: due, error: dueErr } = await supabase.rpc('odds_due')
+    // odds_status() rather than odds_due(), so the response can say WHY a tick
+    // did not call: not due yet, or paused because the allowance is below the
+    // floor (0037). "not due" and "out of credits" looked identical before.
+    const { data: status, error: dueErr } = await supabase.rpc('odds_status')
     if (dueErr) {
-      console.warn('[sync] odds_due failed:', dueErr.message)
-      return { error: `odds_due: ${dueErr.message}` }
+      console.warn('[sync] odds_status failed:', dueErr.message)
+      return { error: `odds_status: ${dueErr.message}` }
     }
-    if (due !== true) return { skipped: 'not due' }
+    if (status !== 'due') return { skipped: status }
 
     let rows = [], remaining = null
     try {
       ;({ rows, remaining } = await fetchOdds())
     } catch (err) {
-      const answered = /^odds HTTP/.test(err.message)
-      console.warn(`[sync] odds fetch failed${answered ? ' (backing off)' : ''}:`, err.message)
-      if (answered) await supabase.rpc('mark_odds_refreshed')
-      return { error: err.message }
+      // Every attempt counts as an attempt, a timeout included. A timed-out
+      // request used to leave odds_refreshed_at alone, so the next tick 15
+      // minutes later tried again — and a request that times out on our side
+      // can still be charged on theirs. The likeliest way 500 credits went in September.
+      await supabase.rpc('mark_odds_refreshed')
+      if (err.remaining != null) await supabase.rpc('record_odds_credits', { p_remaining: err.remaining })
+      console.warn('[sync] odds fetch failed (backing off):', err.message)
+      return { error: err.message, credits_remaining: err.remaining ?? null }
     }
 
+    if (remaining != null) await supabase.rpc('record_odds_credits', { p_remaining: remaining })
     const { data, error } = await supabase.rpc('sync_odds', { p_rows: rows })
     await supabase.rpc('mark_odds_refreshed')
     if (error) {

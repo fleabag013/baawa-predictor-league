@@ -6,7 +6,7 @@
  * on the page that a hundred people read as fact.
  */
 import { impliedPercents, oddsAge } from '../src/utils/odds.js'
-import { median, toOddsRows } from '../api/_odds.js'
+import { median, toOddsRows, creditsFrom } from '../api/_odds.js'
 
 let bad = 0
 const ok = (what, cond) => { if (!cond) bad++; console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${what}`) }
@@ -101,6 +101,17 @@ ok('an event with no kickoff is dropped',
 ok('a non-array from the feed throws rather than passing silently', (() => {
   try { toOddsRows({ message: 'Usage quota exceeded' }); return false } catch { return true }
 })())
+
+// ── the allowance ───────────────────────────────────────────────────────────
+// What the sync records decides whether the next tick spends a credit (0037).
+// A wrong number here either burns the allowance or switches odds off.
+ok('credits read from the header',            creditsFrom('487', '') === 487)
+ok('a header of 0 is 0, not "unknown"',        creditsFrom('0', '') === 0)
+ok('an exhausted key with no header reads 0',
+   creditsFrom(null, '{"message":"Usage quota has been reached","error_code":"OUT_OF_USAGE_CREDITS"}') === 0)
+ok('no header and no clue is unknown, not 0',  creditsFrom(null, 'Bad Gateway') === null)
+ok('a garbage header is unknown',              creditsFrom('abc', '') === null)
+ok('an empty header is unknown',               creditsFrom('', '') === null)
 
 console.log(bad === 0 ? '\n  odds maths: percentages are honest and always sum to 100'
                       : `\n  ${bad} check(s) failed`)

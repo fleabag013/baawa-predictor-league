@@ -85,6 +85,19 @@ export function toOddsRows(events) {
 }
 
 /**
+ * Credits left, from a response. Pure, for the test runner.
+ *
+ * The header when there is one. Failing that, an exhausted key answers with
+ * OUT_OF_USAGE_CREDITS in the body, which is a known 0. Anything else is
+ * unknown (null), and unknown must never be recorded as a number.
+ */
+export function creditsFrom(header, body) {
+  if (header != null && header !== '' && Number.isFinite(Number(header))) return Number(header)
+  if (typeof body === 'string' && body.includes('OUT_OF_USAGE_CREDITS')) return 0
+  return null
+}
+
+/**
  * Upcoming Premier League prices, shaped for sync_odds().
  *
  * Returns [] rather than throwing when the key is unset, so the caller does not
@@ -103,12 +116,15 @@ export async function fetchOdds() {
     const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl.signal })
     if (!res.ok) {
       const body = await res.text().catch(() => '')
-      throw new Error(`odds HTTP ${res.status}: ${body.slice(0, 200)}`)
+      const err = new Error(`odds HTTP ${res.status}: ${body.slice(0, 200)}`)
+      // An error still says how many credits are left, and an exhausted key
+      // says so in the body. Both go back to the database so the sync stops
+      // asking (0037) instead of learning the same thing every tick.
+      err.remaining = creditsFrom(res.headers.get('x-requests-remaining'), body)
+      throw err
     }
-    // The allowance is small enough to be worth watching in the logs.
-    const remaining = res.headers.get('x-requests-remaining')
     const rows = toOddsRows(await res.json())
-    return { rows, remaining: remaining == null ? null : Number(remaining) }
+    return { rows, remaining: creditsFrom(res.headers.get('x-requests-remaining'), '') }
   } finally {
     clearTimeout(timer)
   }
