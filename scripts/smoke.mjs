@@ -479,6 +479,60 @@ for (const [what, okv] of openChecks) {
   console.log(`  ${okv ? 'OK  ' : 'FAIL'} open season: ${what}`)
 }
 
+// ── PIN reset: the new PIN must be where the admin is looking ────────────────
+//
+// The bug: the PIN opened in a card below the whole roster. With thirty
+// players, the admin pressed reset on someone halfway down, saw a green
+// "PIN was reset" banner at the top, saw no PIN, and concluded it had failed —
+// while the player's old PIN was already dead. So this builds a long roster,
+// resets someone near the bottom, and asserts the PIN is ON SCREEN.
+const actx = await b.newContext({ viewport: { width: 390, height: 844 } })
+await actx.addInitScript(([key, value]) => {
+  try { window.localStorage.setItem(key, value) } catch { /* private mode */ }
+}, ['sb-placeholder-auth-token', JSON.stringify(session)])
+const ROSTER = Array.from({ length: 30 }, (_, i) => ({
+  player_id: `00000000-0000-0000-0000-${String(100 + i).padStart(12, '0')}`,
+  username: `player${String(i).padStart(2, '0')}`, full_name: '', is_admin: false,
+  entry_id: i + 1, joined: true, paid: true, joined_at: '2026-10-01T00:00:00Z',
+  created_at: '2026-08-01T00:00:00Z', picks_made: 0, points: 0, pending_delete_at: null,
+}))
+const resetCalls = []
+await actx.route('**/api/admin-reset-pin', async route => {
+  resetCalls.push(JSON.parse(route.request().postData() ?? '{}'))
+  return route.fulfill({ json: { ok: true, username: 'player25', pin: '482913' } })
+})
+await actx.route('**/placeholder.supabase.co/**', async route => {
+  const path = new URL(route.request().url()).pathname.replace('/rest/v1/', '')
+  if (path.startsWith('/auth/v1/user')) {
+    return route.fulfill({ json: { id: '00000000-0000-0000-0000-000000000001',
+                                   aud: 'authenticated', role: 'authenticated' } })
+  }
+  if (path === 'rpc/admin_roster') return route.fulfill({ json: ROSTER })
+  const key = Object.keys(STUBS).find(k => path === k)
+  return route.fulfill({ json: key ? STUBS[key] : [] })
+})
+const ap = await actx.newPage()
+const aerr = []
+ap.on('pageerror', e => aerr.push(e.message))
+await ap.goto('http://localhost:4190/admin', { waitUntil: 'networkidle' })
+await ap.getByText('player25', { exact: true }).first().waitFor({ timeout: 15000 }).catch(() => {})
+// One PIN button per player, in roster order.
+await ap.getByRole('button', { name: 'PIN', exact: true }).nth(25).click().catch(() => {})
+await ap.getByRole('button', { name: /Reset player25.s PIN/ }).click().catch(() => {})
+await ap.waitForTimeout(1200)   // the smooth scroll
+const pinBox = await ap.getByText('482913', { exact: true }).boundingBox().catch(() => null)
+const pinChecks = [
+  ['the reset was requested',          resetCalls.length === 1],
+  ['for the right player',             resetCalls[0]?.playerId === ROSTER[25].player_id],
+  ['the PIN is rendered',              pinBox !== null],
+  ['and it is on screen, not below',   !!pinBox && pinBox.y >= 0 && pinBox.y + pinBox.height <= 844],
+  ['no uncaught errors',               aerr.length === 0],
+]
+for (const [what, okv] of pinChecks) {
+  if (!okv) bad++
+  console.log(`  ${okv ? 'OK  ' : 'FAIL'} PIN reset: ${what}${okv ? '' : '  ' + (aerr[0] ?? '')}`)
+}
+
 await b.close()
 console.log(bad === 0 ? '\n  every route renders, zero uncaught errors' : `\n  ${bad} check(s) failed`)
 if (bad > 0) process.exitCode = 1

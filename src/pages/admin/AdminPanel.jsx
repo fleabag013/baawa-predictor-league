@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import BaawaHeader from '../../components/BaawaHeader'
@@ -121,6 +121,16 @@ function PlayersTab({ leagueId, run, busy }) {
   // The freshly-issued PIN, shown once. Never persisted anywhere.
   const [issued, setIssued] = useState(null)
   const [pinConfirm, setPinConfirm] = useState(null)
+  // The PIN used to appear in a card BELOW the whole roster. With thirty
+  // players that is a long scroll away from the button that was pressed, so
+  // the admin saw the "PIN was reset" banner at the top, saw no PIN, and
+  // reasonably concluded the reset had failed — when in fact the old PIN was
+  // already dead and the only copy of the new one was off-screen. It now
+  // opens inside the player's own row, and is scrolled to.
+  const issuedRef = useRef(null)
+  useEffect(() => {
+    if (issued) issuedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [issued])
 
   const reload = useCallback(() => {
     roster(leagueId).then(setRows).catch(() => {})
@@ -215,12 +225,49 @@ function PlayersTab({ leagueId, run, busy }) {
                 <button className="btn btn-secondary" disabled={busy}
                   onClick={() => run(async () => {
                     const out = await resetPin(r.playerId)
-                    setIssued(out); setPinConfirm(null)
+                    if (!out?.pin) throw new Error('The PIN was changed but the new one did not come back. Reset again.')
+                    setIssued({ ...out, playerId: r.playerId }); setPinConfirm(null)
                     return out
-                  }, `${r.username}'s PIN was reset`)}
+                  }, `${r.username}'s PIN was reset — the new PIN is in their row below`)}
                   style={{ fontSize: 13, padding: '10px 18px' }}>
                   Reset {r.username}&apos;s PIN
                 </button>
+              </div>
+            )}
+            {/* The new PIN, shown once, in the row it belongs to. It exists
+                nowhere else: not in the database, not in the logs, not in
+                Telegram. Closed before it is passed on, the only way forward
+                is another reset. */}
+            {issued?.playerId === r.playerId && (
+              <div ref={issuedRef} style={{
+                marginTop: 8, padding: '12px 14px', borderRadius: 10,
+                background: 'var(--clay-bg)', border: '1px solid rgba(251,146,60,0.45)',
+              }}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em',
+                              color: 'var(--gold)' }}>
+                  New PIN for {issued.username}
+                </div>
+                <div style={{
+                  fontFamily: 'var(--font-mono)', fontSize: 34, letterSpacing: '.22em',
+                  color: 'var(--gold)', textAlign: 'center', padding: '8px 0 4px',
+                }}>
+                  {issued.pin}
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '8px 0 10px', lineHeight: 1.6 }}>
+                  Send this to {issued.username} now — it is not saved anywhere and cannot
+                  be looked up again. Tell them to change it from their own profile
+                  afterwards, so you are not left knowing their PIN.
+                </p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="nav-btn" style={{ fontSize: 12 }}
+                    onClick={() => navigator.clipboard?.writeText(issued.pin).catch(() => {})}>
+                    Copy
+                  </button>
+                  <button className="nav-btn" style={{ fontSize: 12, color: 'var(--text-muted)' }}
+                    onClick={() => setIssued(null)}>
+                    Done
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -248,37 +295,6 @@ function PlayersTab({ leagueId, run, busy }) {
         <Group title="Not entered" rows={outsideRows} empty="Everyone has joined." render={renderPlayer} />
       </Card>
 
-      {/* ── The new PIN, shown once ──────────────────────────────────────────
-          Deliberately loud and deliberately dismissible only by hand. It exists
-          nowhere else: not in the database, not in the logs, not in Telegram. If
-          this box is closed before the PIN is passed on, the only way forward is
-          another reset. */}
-      {issued && (
-        <Card>
-          <H>New PIN for {issued.username}</H>
-          <div style={{
-            fontFamily: 'var(--font-mono)', fontSize: 34, letterSpacing: '.22em',
-            color: 'var(--gold)', textAlign: 'center', padding: '10px 0 4px',
-          }}>
-            {issued.pin}
-          </div>
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '10px 0 12px', lineHeight: 1.6 }}>
-            Send this to {issued.username} now — it is not saved anywhere and cannot
-            be looked up again. Tell them to change it from their own profile
-            afterwards, so you are not left knowing their PIN.
-          </p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="nav-btn" style={{ fontSize: 12 }}
-              onClick={() => navigator.clipboard?.writeText(issued.pin).catch(() => {})}>
-              Copy
-            </button>
-            <button className="nav-btn" style={{ fontSize: 12, color: 'var(--text-muted)' }}
-              onClick={() => setIssued(null)}>
-              Done
-            </button>
-          </div>
-        </Card>
-      )}
 
       {/* ── The undo window ─────────────────────────────────────────────────
           A marked player is already gone from the leaderboard and can no longer
