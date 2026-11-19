@@ -154,9 +154,14 @@ export default function Payment() {
                       ₹{fee.toLocaleString('en-IN')}
                     </div>
                   </div>
+                  {/* qr_amount NULL means the code carries no amount (the plain
+                      GPay QR in use since League 3), so the player types it.
+                      Saying "already set" over a blank amount field is how
+                      people end up paying the wrong figure. */}
                   <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '12px 0 0', lineHeight: 1.6 }}>
-                    The amount is already set — any UPI app will fill in
-                    ₹{fee.toLocaleString('en-IN')} when you scan it.
+                    {qrAmount == null
+                      ? <>Scan with any UPI app, enter <b style={{ color: 'var(--gold)' }}>₹{fee.toLocaleString('en-IN')}</b>, and put your username in the note.</>
+                      : <>The amount is already set — any UPI app will fill in ₹{fee.toLocaleString('en-IN')} when you scan it.</>}
                   </p>
                 </>
               ) : (
