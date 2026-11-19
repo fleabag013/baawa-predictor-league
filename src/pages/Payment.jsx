@@ -104,7 +104,10 @@ export default function Payment() {
       <div style={{ width: '100%', maxWidth: 460, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
           <BaawaHeader page="payment" />
-          <button className="nav-btn" onClick={async () => { await signOut(); nav('/') }}>Sign out</button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="nav-btn" onClick={() => nav('/dashboard')}>← Dashboard</button>
+            <button className="nav-btn" onClick={async () => { await signOut(); nav('/') }}>Sign out</button>
+          </div>
         </div>
 
         {hasPaid === true ? (
