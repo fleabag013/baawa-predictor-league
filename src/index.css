@@ -153,13 +153,26 @@ body {
    room it needs. */
 .lb-grid {
   display: grid;
-  grid-template-columns: 44px 1fr 52px 52px 52px 68px;
+  grid-template-columns: 60px 1fr 52px 52px 52px 68px;
   gap: 8px;
 }
 .lb-inline-stats { display: none; }
 
+/* Rank movement since the last gameweek, the way FPL shows it: a green
+   circle with an up chevron for a climb, a red one pointing down for a drop,
+   nothing for a held place. The rank column is wider to fit it beside a
+   two-digit rank or a medal. */
+.lb-rank { display: flex; align-items: center; gap: 4px; }
+.rank-move {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; color: #fff;
+}
+.rank-move.up   { background: #16A34A; }
+.rank-move.down { background: #DC2626; }
+
 @media (max-width: 460px) {
-  .lb-grid { grid-template-columns: 30px 1fr 54px; gap: 6px; }
+  .lb-grid { grid-template-columns: 48px 1fr 54px; gap: 6px; }
+  .lb-rank { gap: 3px; }
   .lb-stat { display: none; }
   .lb-inline-stats { display: block; }
 }

@@ -39,6 +39,26 @@ function agoLabel(ts) {
 // written down twice. Places past the fifth reuse the last colour.
 const PLACE_COLORS = ['#FB923C', '#8A9E8D', '#A89880', '#7C8B99', '#8C8577']
 
+// Up or down since the last gameweek, as FPL draws it. prev_rank is the rank
+// before the current gameweek, worked out by the standings view (0039). A held
+// place gets nothing, and so does a league's first gameweek, where prev_rank
+// is null because there is no earlier table.
+function RankMove({ rank, prev }) {
+  if (prev == null || rank == null || prev === rank) return null
+  const up = rank < prev
+  const n  = Math.abs(prev - rank)
+  const label = `${up ? 'Up' : 'Down'} ${n} ${n === 1 ? 'place' : 'places'} since last gameweek`
+  return (
+    <span className={`rank-move ${up ? 'up' : 'down'}`} title={label} aria-label={label} role="img">
+      <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">
+        <path d={up ? 'M2 6.5 L5 3.5 L8 6.5' : 'M2 3.5 L5 6.5 L8 3.5'}
+          fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  )
+}
+
 export default function Leaderboard() {
   const nav = useNavigate()
   const { user } = useAuth()
@@ -374,10 +394,13 @@ export default function Leaderboard() {
                       border: isMe ? '1px solid rgba(56,189,248,0.35)'
                             : r.rank === 1 ? '1px solid rgba(251,146,60,0.30)' : '1px solid transparent',
                     }}>
-                    <span style={{
-                      fontSize: medal ? 22 : 16, fontFamily: medal ? 'inherit' : 'var(--font-mono)',
-                      color: medal ? 'var(--gold)' : 'var(--text-muted)',
-                    }}>{medal ?? r.rank}</span>
+                    <span className="lb-rank">
+                      <span style={{
+                        fontSize: medal ? 22 : 16, fontFamily: medal ? 'inherit' : 'var(--font-mono)',
+                        color: medal ? 'var(--gold)' : 'var(--text-muted)',
+                      }}>{medal ?? r.rank}</span>
+                      <RankMove rank={r.rank} prev={r.prev_rank} />
+                    </span>
 
                     {/* The crest sits in a fixed 18px slot whether or not the
                         player has picked a club, so rows stay aligned down the

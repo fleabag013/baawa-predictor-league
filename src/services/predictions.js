@@ -348,8 +348,8 @@ export async function getStandings(leagueId) {
   // fail anyway — they do not exist on the guest view — but the column list is
   // where the decision is legible.
   const columns = guest
-    ? 'username, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering'
-    : 'player_id, username, full_name, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering'
+    ? 'username, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering, prev_rank'
+    : 'player_id, username, full_name, club, club_crest, points, exact_scores, correct_outcomes, joker_points, wildcard_saves, picks_made, rank, ordering, prev_rank'
   const { data, error } = await supabase
     .from(guest ? 'public_standings' : 'standings')
     .select(columns)
