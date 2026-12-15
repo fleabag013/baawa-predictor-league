@@ -19,3 +19,8 @@ stadium-art/*
 !stadium-art/credits.json
 club-backdrops/
 club-backdrops.zip
+
+# ── local only ──────────────────────────────────────────────────────────────
+# Scratch copies, tarballs and generated videos. Never part of the app.
+_to_delete/
+Claude outputs/

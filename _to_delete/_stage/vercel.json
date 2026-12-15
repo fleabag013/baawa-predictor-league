@@ -1,8 +1,0 @@
-{
-  "routes": [
-    { "handle": "filesystem" },
-    { "src": "/api/sync-results", "dest": "/api/sync-results" },
-    { "src": "/api/(?<p>.*)", "dest": "/api/proxy?__p=$p" },
-    { "src": "/(.*)", "dest": "/index.html" }
-  ]
-}
