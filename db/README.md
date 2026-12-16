@@ -11,7 +11,7 @@ ops/                 diagnostics and admin queries to paste into the Supabase SQ
 setup.sql            every migration in one file, for a fresh project (generated)
 build_setup.sh       regenerates setup.sql from migrations/
 seed_backdrops.sql   one-off seed for the club backdrop images
-00_supabase_stub.sql local stand-in for Supabase's auth schema; tests only
+00_supabase_stub.sql local stand-in for Supabase's auth schema and default grants; tests only
 run_tests.sh         builds a scratch database and runs every suite
 ```
 
@@ -53,7 +53,7 @@ This needs a local Postgres with `psql`, `createdb` and `dropdb` on the PATH. It
 | 22, 31 | the pot, and each league's own prize split |
 | 24 | closing signups |
 | 25 | upset of the gameweek |
-| 27 | what a signed-out visitor can see |
+| 27, 35 | what a signed-out visitor can see, and that no view can be written through |
 | 28 | a chip needs a prediction under it |
 | 30, 34 | the live leaderboard lists paid entries; rank movement since the last gameweek |
 

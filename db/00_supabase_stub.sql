@@ -6,6 +6,16 @@ do $$ begin
 end $$;
 grant usage on schema public to anon, authenticated, service_role;
 
+-- Supabase projects created with the old defaults (ours is one) hand all three
+-- API roles ALL on every table, view and sequence created in public, and EXECUTE
+-- on every function. Without this the suites pass on a database far stricter
+-- than production, which is how public_leagues stayed writable by signed-out
+-- visitors until 0040. Must come before the migrations: it only affects objects
+-- created afterwards.
+alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
 create schema if not exists auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
