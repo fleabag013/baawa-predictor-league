@@ -169,6 +169,29 @@ body {
 }
 .rank-move.up   { background: #16A34A; }
 .rank-move.down { background: #DC2626; }
+.rank-move { position: relative; cursor: pointer; }
+/* The label: shows the moment the arrow is hovered, or when it is tapped on
+   a phone. Anchored to the arrow's left edge, not centred on it, because the
+   rank column sits against the left of the screen and a centred bubble would
+   run off it. */
+.rank-tip {
+  position: absolute; bottom: calc(100% + 7px); left: -6px; z-index: 5;
+  padding: 5px 9px; border-radius: 8px; white-space: nowrap;
+  font-size: 11px; font-weight: 600; line-height: 1.2;
+  background: var(--text); color: var(--card);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  opacity: 0; transform: translateY(2px); pointer-events: none;
+  transition: opacity 80ms ease, transform 80ms ease;
+}
+.rank-tip::after {
+  content: ''; position: absolute; top: 100%; left: 11px;
+  border: 5px solid transparent; border-top-color: var(--text);
+}
+.rank-move.open .rank-tip,
+.rank-move:focus-visible .rank-tip { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .rank-move:hover .rank-tip { opacity: 1; transform: none; }
+}
 
 @media (max-width: 460px) {
   .lb-grid { grid-template-columns: 48px 1fr 54px; gap: 6px; }

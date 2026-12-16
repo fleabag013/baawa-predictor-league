@@ -43,18 +43,36 @@ const PLACE_COLORS = ['#FB923C', '#8A9E8D', '#A89880', '#7C8B99', '#8C8577']
 // before the current gameweek, worked out by the standings view (0039). A held
 // place gets nothing, and so does a league's first gameweek, where prev_rank
 // is null because there is no earlier table.
+//
+// The label is our own bubble, not a `title` tooltip: a title waits the
+// better part of a second before it appears on desktop and never appears at
+// all on a phone. This one shows at once on hover, and on a tap, which is
+// caught here so it does not also open the player's profile. It closes
+// itself after a few seconds.
 function RankMove({ rank, prev }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const id = setTimeout(() => setOpen(false), 2500)
+    return () => clearTimeout(id)
+  }, [open])
+
   if (prev == null || rank == null || prev === rank) return null
   const up = rank < prev
   const n  = Math.abs(prev - rank)
   const label = `${up ? 'Up' : 'Down'} ${n} ${n === 1 ? 'place' : 'places'} since last gameweek`
+  const toggle = e => { e.stopPropagation(); setOpen(o => !o) }
   return (
-    <span className={`rank-move ${up ? 'up' : 'down'}`} title={label} aria-label={label} role="img">
+    <span className={`rank-move ${up ? 'up' : 'down'}${open ? ' open' : ''}`}
+      role="button" tabIndex={0} aria-label={label}
+      onClick={toggle}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e) } }}>
       <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">
         <path d={up ? 'M2 6.5 L5 3.5 L8 6.5' : 'M2 3.5 L5 6.5 L8 3.5'}
           fill="none" stroke="currentColor" strokeWidth="1.8"
           strokeLinecap="round" strokeLinejoin="round" />
       </svg>
+      <span className="rank-tip" aria-hidden="true">{label}</span>
     </span>
   )
 }
