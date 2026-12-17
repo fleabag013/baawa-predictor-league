@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import PinInput from '../components/PinInput'
 import BaawaLogo from '../components/BaawaLogo'
+import HumanCheck from '../components/HumanCheck'
 import { signUp, isUsernameAvailable, signupsOpen } from '../services/auth'
 import { flushNotifications } from '../services/notify'
 
@@ -17,6 +18,7 @@ export default function Signup() {
   const [confirmPin, setConfirm] = useState('')
   const [error, setError]       = useState('')
   const [busy, setBusy]         = useState(false)
+  const human = useRef(null)
 
   // Asked before the form is drawn rather than after it is submitted. Being
   // told the door is shut on the fourth screen, having chosen a username and
@@ -58,7 +60,8 @@ export default function Signup() {
     if (confirmPin !== pin) { setConfirm(''); return setError('PINs do not match.') }
     setBusy(true); setError('')
     try {
-      await signUp({ username, fullName, pin })
+      const captchaToken = await human.current?.getToken()
+      await signUp({ username, fullName, pin, captchaToken })
       // Tells the server there is something to announce; carries no payload and
       // is never awaited, so a slow or blocked request cannot delay the
       // redirect. If it is lost, the 15-minute sync sends it instead.
@@ -66,6 +69,7 @@ export default function Signup() {
       nav('/dashboard')
     } catch (err) {
       setError(err.message)
+      human.current?.reset()   // the token is spent either way
       if (/taken/i.test(err.message)) { setStep(0) }
     } finally { setBusy(false) }
   }
@@ -145,6 +149,9 @@ export default function Signup() {
             <button type="button" className="nav-btn" onClick={() => { setError(''); setStep(step - 1) }}>← Back</button>
           )}
         </form>
+        {/* Last step only: a token lasts five minutes, and choosing a username
+            can take longer than that. */}
+        {step === 3 && <HumanCheck ref={human} />}
         <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', marginTop: 20 }}>
           Already have an account? <Link to="/login" style={{ color: 'var(--accent)' }}>Sign in</Link>
         </p>

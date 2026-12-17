@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import PinInput from '../components/PinInput'
 import BaawaLogo from '../components/BaawaLogo'
+import HumanCheck from '../components/HumanCheck'
 import { signIn } from '../services/auth'
 
 export default function Login() {
@@ -10,6 +11,7 @@ export default function Login() {
   const [pin, setPin]           = useState('')
   const [error, setError]       = useState('')
   const [busy, setBusy]         = useState(false)
+  const human = useRef(null)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -17,11 +19,13 @@ export default function Login() {
     if (pin.length < 6)   return setError('Enter all 6 digits.')
     setBusy(true); setError('')
     try {
-      await signIn({ username, pin })
+      const captchaToken = await human.current?.getToken()
+      await signIn({ username, pin, captchaToken })
       nav('/dashboard')
     } catch (err) {
       setError(err.message)
       setPin('')
+      human.current?.reset()   // the token is spent, even on a wrong PIN
     } finally {
       setBusy(false)
     }
@@ -41,6 +45,7 @@ export default function Login() {
           {error && <p style={{ color: 'var(--red)', fontSize: 12, textAlign: 'center', margin: 0 }}>{error}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
+        <HumanCheck ref={human} />
         <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', marginTop: 20 }}>
           New here? <Link to="/signup" style={{ color: 'var(--accent)' }}>Create an account</Link>
         </p>

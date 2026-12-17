@@ -65,6 +65,7 @@ Environment variables (see `.env.example`):
 | Variable | Where | What |
 |---|---|---|
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | browser | Supabase project URL and anon key |
+| `VITE_TURNSTILE_SITE_KEY` | browser | optional; Cloudflare Turnstile site key for the human check on login and signup. The secret key goes in Supabase, not here |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | server only | used by the functions in `api/`; never give this a `VITE_` prefix |
 | `FOOTBALL_DATA_KEY` | server only | football-data.org |
 | `SYNC_SECRET` | server only | sent by the cron job as the `x-sync-secret` header |

@@ -13,7 +13,8 @@
     "test:api": "node scripts/test-reset-pin.mjs",
     "test:odds": "node scripts/test-odds.mjs",
     "test:telegram": "node scripts/test-telegram.mjs",
-    "test:auth": "node scripts/test-auth-retry.mjs"
+    "test:auth": "node scripts/test-auth-retry.mjs",
+    "test:captcha": "node scripts/test-captcha.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

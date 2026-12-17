@@ -23,6 +23,9 @@ import { supabase } from '../lib/supabase'
  *    addresses are synthetic and no confirmation mail can ever be delivered.
  *  * Leave rate limiting ON. A 6-digit PIN is only a million combinations; the
  *    rate limiter is what makes that acceptable for a friends' league.
+ *  * CAPTCHA (Turnstile) backs the rate limiter up. Switch it on in Supabase
+ *    only once a build with VITE_TURNSTILE_SITE_KEY is live, or every login is
+ *    refused. See components/HumanCheck.jsx.
  */
 
 const EMAIL_DOMAIN = 'bpl.internal'
@@ -35,6 +38,22 @@ function newAccountEmail(username) {
 
 const PIN_RE      = /^\d{6}$/
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/
+
+/**
+ * The refusals that have nothing to do with the PIN. Supabase makes both before
+ * it looks at the password, so saying so gives nothing away, and "wrong PIN"
+ * would send somebody off to have a perfectly good PIN reset.
+ */
+function notThePin(error) {
+  if (error.code === 'captcha_failed' || /captcha/i.test(error.message ?? '')) {
+    return 'The human check did not go through. Try again, and if it keeps '
+         + 'happening turn off any ad blocker for this site.'
+  }
+  if (error.status === 429 || error.code === 'over_request_rate_limit') {
+    return 'Too many attempts from this connection. Wait a few minutes and try again.'
+  }
+  return null
+}
 
 /**
  * Is this username free? Callable before any session exists.
@@ -68,7 +87,7 @@ export async function signupsOpen() {
   }
 }
 
-export async function signUp({ username, fullName, pin }) {
+export async function signUp({ username, fullName, pin, captchaToken }) {
   const name = username.trim()
   if (!USERNAME_RE.test(name)) {
     throw new Error('Username must be 3-20 letters, numbers or underscores.')
@@ -78,10 +97,12 @@ export async function signUp({ username, fullName, pin }) {
   const { data, error } = await supabase.auth.signUp({
     email:    newAccountEmail(name),
     password: pin,
-    options: { data: { username: name, full_name: fullName?.trim() ?? null } },
+    options: { data: { username: name, full_name: fullName?.trim() ?? null }, captchaToken },
   })
 
   if (error) {
+    const other = notThePin(error)
+    if (other) throw new Error(other)
     // The players trigger raises a friendly message on a duplicate username, and
     // rolls the auth user back with it, so there is never an orphaned login.
     if (/already taken/i.test(error.message)) throw new Error('That username is already taken.')
@@ -101,7 +122,7 @@ export async function signUp({ username, fullName, pin }) {
   return data.user
 }
 
-export async function signIn({ username, pin }) {
+export async function signIn({ username, pin, captchaToken }) {
   // Resolve the username to whatever address the account was actually created
   // with, rather than deriving it. Deriving it broke the moment somebody renamed
   // themselves: the players row moved, the auth email did not, and they were
@@ -114,8 +135,10 @@ export async function signIn({ username, pin }) {
   // form becomes an account oracle for anyone brute-forcing six digits.
   if (lookupError || !email) throw new Error('Wrong username or PIN.')
 
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password: pin })
-  if (error) throw new Error('Wrong username or PIN.')
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email, password: pin, options: { captchaToken },
+  })
+  if (error) throw new Error(notThePin(error) ?? 'Wrong username or PIN.')
   return data.user
 }
 
